@@ -1,0 +1,16 @@
+   ok     Schritt bei 1 Nutzer 22.31 -> 22.25 ms, hoechstens +1 %
+   ok     8 Nutzer 217.4 -> 244.8 Tokens/s, hoechstens -1 %
+   ok     keine Fehler
+   ok     Einlesen 8k: 2.05 -> 1.79 s, hoechstens +1 %
+   ok     Einlesen 30k: 7.31 -> 6.67 s, hoechstens +1 %
+   ok     Einlesen 100k: 24.85 -> 22.72 s, hoechstens +1 %
+   ok     Einlesen 400k: 104.80 -> 102.91 s, hoechstens +1 %
+   ok     kurzer Aufruf, schlechtester Start: 0.098 -> 0.096 s, hoechstens +0,02 s
+   ok     Schreiben gegen Lesen einzeln: Mittel 0.0530 -> 0.0551, p99 0.377 -> 0.404, ueber 1: 5 -> 6; hoechstens +15 % / +20 %
+   ok     Schreiben gegen Lesen zu_acht: Mittel 0.0540 -> 0.0578, p99 0.383 -> 0.417, ueber 1: 7 -> 10; hoechstens +15 % / +20 %
+   ok     GSM8K-50 [49, 48] (heute [48, 48]), mindestens 46
+   ok     Rechenaufgaben richtig 119 von 120 (heute 119), Schleifen 2 (heute 2); hoechstens 7 weniger richtig
+   ok     Pruefcode nach Cache-Bruch 19 von 20 (heute 19)
+   ok     650.000-Token-Chat nach Pausen: kleinster Cache-Anteil 0.994, mindestens 0,95
+   ok     Cache unter Last: hoechster Fuellstand [0.235], verdraengte Anfragen [0.0]; unter 0,95 und keine
+KANDIDAT BESTANDEN

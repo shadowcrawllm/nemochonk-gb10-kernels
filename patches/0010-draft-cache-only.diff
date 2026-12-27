@@ -1,0 +1,160 @@
+diff --git a/vllm/models/mistral/mistral_large5/nvidia/mtp.py b/vllm/models/mistral/mistral_large5/nvidia/mtp.py
+index 2d1fd85..8071c7d 100644
+--- a/vllm/models/mistral/mistral_large5/nvidia/mtp.py
++++ b/vllm/models/mistral/mistral_large5/nvidia/mtp.py
+@@ -10,6 +10,7 @@ import regex as re
+ import torch
+ 
+ from vllm.logger import init_logger
++from vllm.utils.torch_utils import _encode_layer_name
+ from torch import nn
+ from transformers import PreTrainedConfig
+ 
+@@ -420,6 +421,54 @@ class MistralLarge5MTP(nn.Module, SupportsMultiModalEmbeddings):
+     ) -> torch.Tensor:
+         return self.model(input_ids, positions, hidden_states, inputs_embeds)
+ 
++    def gx_supports_cache_only(self) -> bool:
++        layers = list(self.model.layers.values())
++        return (
++            len(layers) == 1
++            and layers[0].self_attn.indexer is not None
++            and layers[0].self_attn.indexer.use_fused_fp8
++        )
++
++    def gx_store_cache(
++        self,
++        input_ids: torch.Tensor,
++        positions: torch.Tensor,
++        hidden_states: torch.Tensor,
++        inputs_embeds: torch.Tensor | None = None,
++    ) -> None:
++        """GX: `forward` up to the draft layer's cache writes (attention K/V and
++        indexer keys), eagerly and without producing hidden states."""
++        del positions
++        m = self.model
++        if inputs_embeds is None:
++            inputs_embeds = m.embed_input_ids(input_ids)
++        if m.norm_e is not None:
++            assert m.norm_h is not None
++            inputs_embeds = m.norm_e(inputs_embeds)
++            hidden_states = m.norm_h(hidden_states)
++        (layer,) = m.layers.values()
++        normed = layer.input_layernorm(m.eagle_linear(inputs_embeds, hidden_states))
++        attn = layer.self_attn
++        indexer = attn.indexer
++        qkv, _ = attn.qkv_proj(normed)
++        _, key, value = qkv.split([attn.q_size, attn.kv_size, attn.v_size], dim=-1)
++        kw, _ = indexer.wk_weights_proj(normed)
++        k, _ = kw.split([indexer.head_dim, indexer.n_heads], dim=-1)
++        torch.ops.vllm.mistral_large5_indexer_k_norm_cache_write(
++            k,
++            indexer.k_norm.weight,
++            indexer.k_norm.bias,
++            float(indexer.k_norm.eps),
++            indexer.k_cache.kv_cache,
++            _encode_layer_name(indexer.k_cache.prefix),
++            indexer.k_amax_floor,
++        )
++        torch.ops.vllm.unified_kv_cache_update(
++            key.view(-1, attn.num_kv_heads, attn.head_dim),
++            value.view(-1, attn.num_kv_heads, attn.v_head_dim),
++            _encode_layer_name(attn.attn.layer_name),
++        )
++
+     def compute_logits(self, hidden_states: torch.Tensor) -> torch.Tensor | None:
+         k = _gx_draft_vocab_size()
+         if k:
+diff --git a/vllm/v1/worker/gpu/spec_decode/target_dependent_ar/speculator.py b/vllm/v1/worker/gpu/spec_decode/target_dependent_ar/speculator.py
+index a27a859..463a8c0 100644
+--- a/vllm/v1/worker/gpu/spec_decode/target_dependent_ar/speculator.py
++++ b/vllm/v1/worker/gpu/spec_decode/target_dependent_ar/speculator.py
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: Apache-2.0
+ # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
++import os
+ from typing import Any
+ 
+ import torch
+@@ -20,6 +21,9 @@ from vllm.v1.worker.gpu.spec_decode.autoregressive.speculator import (
+ from vllm.v1.worker.utils import AttentionGroup, get_uniform_decode_token_count
+ 
+ 
++_GX_CACHE_ONLY = os.getenv("GX_MTP_NUR_CACHE", "0") == "1"
++
++
+ class TargetDependentARSpeculator(AutoRegressiveSpeculator):
+     """Autoregressive (AR) drafting that depends on target model state.
+ 
+@@ -213,6 +217,36 @@ class TargetDependentARSpeculator(AutoRegressiveSpeculator):
+             else None
+         )
+ 
++        if (
++            _GX_CACHE_ONLY
++            and not dummy_run
++            and not is_profile
++            and self.pcp_manager is None
++            and self.dp_size == 1
++            and self._gx_all_mid_prefill(input_batch)
++            and getattr(self.model, "gx_supports_cache_only", lambda: False)()
++        ):
++            # GX: no request finishes its prompt in this step, so no draft is
++            # read: only store the draft layer's K/V and indexer keys, and skip
++            # its search, attention, MoE and the remaining draft steps.
++            attn_metadata, slot_mappings = self._build_drafter_attn_metadata(
++                input_batch,
++                attn_metadata,
++                slot_mappings,
++                CUDAGraphMode.NONE,
++                for_capture=False,
++            )
++            self._run_model(
++                num_tokens_padded,
++                attn_metadata,
++                slot_mappings,
++                num_tokens_across_dp=None,
++                mm_inputs=mm_inputs,
++                gx_cache_only=True,
++            )
++            self.draft_tokens[:num_reqs].fill_(0)
++            return self.draft_tokens[:num_reqs]
++
+         self._prepare_eplb_forward(num_tokens)
+ 
+         if not skip_attn_for_dummy_run:
+@@ -269,6 +303,16 @@ class TargetDependentARSpeculator(AutoRegressiveSpeculator):
+ 
+         return self.draft_tokens[:num_reqs]
+ 
++    @staticmethod
++    def _gx_all_mid_prefill(input_batch: InputBatch) -> bool:
++        """Whether every request still has prompt tokens left after this step."""
++        n = input_batch.num_reqs
++        done = (
++            input_batch.num_computed_prefill_tokens_np[:n]
++            + input_batch.num_scheduled_tokens[:n]
++        )
++        return n > 0 and bool((done < input_batch.prefill_len_np[:n]).all())
++
+     @torch.inference_mode()
+     def _run_model(
+         self,
+@@ -278,6 +322,7 @@ class TargetDependentARSpeculator(AutoRegressiveSpeculator):
+         num_tokens_across_dp: torch.Tensor | None,
+         cudagraph_runtime_mode: CUDAGraphMode = CUDAGraphMode.NONE,
+         mm_inputs: tuple[list[torch.Tensor], torch.Tensor] | None = None,
++        gx_cache_only: bool = False,
+     ) -> tuple[torch.Tensor, torch.Tensor]:
+         input_buffers: InputBatch | InputBuffers = self.input_buffers
+         is_padding = None
+@@ -317,6 +362,9 @@ class TargetDependentARSpeculator(AutoRegressiveSpeculator):
+                 hidden_states=self.hidden_states[:num_tokens],
+                 inputs_embeds=inputs_embeds,
+             )
++            if gx_cache_only:
++                self.model.gx_store_cache(**model_inputs)
++                return self.hidden_states[:0], self.hidden_states[:0]
+             if cudagraph_runtime_mode == CUDAGraphMode.PIECEWISE:
+                 # Draft prefill with PIECEWISE cudagraph (compiled PW or breakable),
+                 # chosen inside run_pw_graph.

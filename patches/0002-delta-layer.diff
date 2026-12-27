@@ -1,0 +1,1536 @@
+diff --git a/vllm/envs.py b/vllm/envs.py
+index 1cacd07..fafdb7d 100644
+--- a/vllm/envs.py
++++ b/vllm/envs.py
+@@ -11,6 +11,13 @@ from collections.abc import Callable
+ from typing import TYPE_CHECKING, Any, Literal
+ 
+ if TYPE_CHECKING:
++    VLLM_ML5_FAST_GDP_DECODE: bool = False
++    VLLM_ML5_GDP_DECODE_FUSE_GATES: bool = False
++    VLLM_ML5_GDP_PREFILL_PACK_QK: bool = False
++    VLLM_ML5_GDP_FLA_PREFILL_CHECKPOINT: bool = False
++    VLLM_ML5_GDP_PREFILL_FUSE: bool = False
++    VLLM_ML5_GDP_PREFILL_CONV_PACK: bool = False
++    VLLM_ML5_GDP_PREFILL_ZERO_COPY: bool = False
+     VLLM_HOST_IP: str = ""
+     VLLM_PORT: int | None = None
+     VLLM_RPC_BASE_PATH: str = tempfile.gettempdir()
+@@ -644,6 +651,27 @@ removed_environment_variables: dict[str, str] = {
+ }
+ 
+ environment_variables: dict[str, Callable[[], Any]] = {
++    "VLLM_ML5_FAST_GDP_DECODE": lambda: (
++        os.getenv("VLLM_ML5_FAST_GDP_DECODE", "0").lower() in ("true", "1")
++    ),
++    "VLLM_ML5_GDP_DECODE_FUSE_GATES": lambda: (
++        os.getenv("VLLM_ML5_GDP_DECODE_FUSE_GATES", "0").lower() in ("true", "1")
++    ),
++    "VLLM_ML5_GDP_PREFILL_PACK_QK": lambda: (
++        os.getenv("VLLM_ML5_GDP_PREFILL_PACK_QK", "0").lower() in ("true", "1")
++    ),
++    "VLLM_ML5_GDP_FLA_PREFILL_CHECKPOINT": lambda: (
++        os.getenv("VLLM_ML5_GDP_FLA_PREFILL_CHECKPOINT", "0").lower() in ("true", "1")
++    ),
++    "VLLM_ML5_GDP_PREFILL_FUSE": lambda: (
++        os.getenv("VLLM_ML5_GDP_PREFILL_FUSE", "0").lower() in ("true", "1")
++    ),
++    "VLLM_ML5_GDP_PREFILL_CONV_PACK": lambda: (
++        os.getenv("VLLM_ML5_GDP_PREFILL_CONV_PACK", "0").lower() in ("true", "1")
++    ),
++    "VLLM_ML5_GDP_PREFILL_ZERO_COPY": lambda: (
++        os.getenv("VLLM_ML5_GDP_PREFILL_ZERO_COPY", "0").lower() in ("true", "1")
++    ),
+     # ================== Installation Time Env Vars ==================
+     # Target device of vLLM, supporting [cuda (by default),
+     # rocm, cpu]
+diff --git a/vllm/models/mistral/mistral_large5/nvidia/gdp.py b/vllm/models/mistral/mistral_large5/nvidia/gdp.py
+index da61d1d..7dddc62 100644
+--- a/vllm/models/mistral/mistral_large5/nvidia/gdp.py
++++ b/vllm/models/mistral/mistral_large5/nvidia/gdp.py
+@@ -55,15 +55,29 @@ from vllm.models.mistral.mistral_large5.nvidia.gdp_decode_prep import (
+     MAX_NUM_LOGITS,
+     gdn_decode_prep,
+ )
++from vllm.models.mistral.mistral_large5.nvidia.gdp_decode_triton import (
++    try_gdp_decode_triton,
++)
+ from vllm.models.mistral.mistral_large5.nvidia.gdp_log_decay import (
+     bounded_log_decay,
+ )
++from vllm.models.mistral.mistral_large5.nvidia.gdp_prefill_conv_pack import (
++    conv_pack_prefill,
++)
++from vllm.models.mistral.mistral_large5.nvidia.gdp_prefill_prep import (
++    pack_prefill_qk,
++    pack_prefill_qkv,
++)
+ from vllm.models.mistral.mistral_large5.nvidia.sp_residual import call_row_parallel
+ from vllm.platforms import current_platform
+ from vllm.third_party.flash_linear_attention.ops import (
+     chunk_gated_delta_rule,
+     fused_recurrent_gated_delta_rule,
+ )
++from vllm.third_party.flash_linear_attention.ops.index import (
++    prepare_chunk_indices,
++    prepare_chunk_offsets,
++)
+ from vllm.third_party.flash_linear_attention.ops.layernorm_guard import (
+     _LAYER_NORM_FWD_KERNEL,
+ )
+@@ -125,36 +139,69 @@ def _expand_householder_updates(
+     v: torch.Tensor,
+     g: torch.Tensor,
+     beta: torch.Tensor,
++    packed_qk: tuple[torch.Tensor, torch.Tensor]
++    | tuple[torch.Tensor, torch.Tensor, torch.Tensor]
++    | None = None,
++    *,
++    compact_q: bool = False,
+ ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+     """Lay out each token's Householder updates as consecutive steps of the gated
+     delta rule, in the kernels' [1, steps, heads, dim] layout.
+ 
+     Only the first step applies the token's decay: the others get a zero
+     log-decay, which is what the native model's -inf decay logits become after
+-    softplus. Only the last step reads the state with q.
++    softplus. Only the last step reads the state with q. With `compact_q`,
++    queries have one row per token. Packed inputs replace q, k and optionally v.
+     """
+     num_tokens, _, num_householder, _ = k.shape
+-    expanded_q = q.new_zeros(num_tokens, num_householder, *q.shape[1:])
+-    expanded_q[:, -1] = q
++    if packed_qk is None:
++        if compact_q:
++            prefill_q = q.unsqueeze(0)
++        else:
++            expanded_q = q.new_zeros(num_tokens, num_householder, *q.shape[1:])
++            expanded_q[:, -1] = q
++            prefill_q = expanded_q.flatten(0, 1).unsqueeze(0)
++        packed_qk = (
++            prefill_q,
++            k.transpose(1, 2).flatten(0, 1).unsqueeze(0),
++        )
++    packed_v = (
++        packed_qk[2]
++        if len(packed_qk) == 3
++        else v.transpose(1, 2).flatten(0, 1).unsqueeze(0)
++    )
+     expanded_g = g.new_zeros(num_tokens, num_householder, g.shape[1])
+     expanded_g[:, 0] = g
+     return (
+-        expanded_q.flatten(0, 1).unsqueeze(0),
+-        k.transpose(1, 2).flatten(0, 1).unsqueeze(0),
+-        v.transpose(1, 2).flatten(0, 1).unsqueeze(0),
++        packed_qk[0],
++        packed_qk[1],
++        packed_v,
+         expanded_g.flatten(0, 1).unsqueeze(0),
+         beta.transpose(1, 2).flatten(0, 1).unsqueeze(0),
+     )
+ 
+ 
+ @tensor_cache
+-def _householder_step_offsets(
+-    cu_seqlens: torch.Tensor, num_householder: int
+-) -> torch.Tensor:
+-    """Step offsets of the sequences once their tokens are expanded into
+-    num_householder steps.
+-    """
+-    return cu_seqlens * num_householder
++def _householder_chunk_metadata(
++    cu_seqlens: torch.Tensor,
++    num_householder: int,
++    cu_seqlens_cpu: torch.Tensor | None,
++) -> tuple[torch.Tensor, torch.Tensor | None, torch.Tensor | None]:
++    step_offsets = cu_seqlens * num_householder
++    if cu_seqlens_cpu is None:
++        return step_offsets, None, None
++
++    # Build the expanded chunk layout once per batch from the host offsets.
++    step_offsets_cpu = cu_seqlens_cpu * num_householder
++    return (
++        step_offsets,
++        async_tensor_h2d(
++            prepare_chunk_indices(step_offsets_cpu, FLA_CHUNK_SIZE), cu_seqlens.device
++        ),
++        async_tensor_h2d(
++            prepare_chunk_offsets(step_offsets_cpu, FLA_CHUNK_SIZE), cu_seqlens.device
++        ),
++    )
+ 
+ 
+ def gated_delta_net_prefill(
+@@ -165,6 +212,11 @@ def gated_delta_net_prefill(
+     beta: torch.Tensor,
+     initial_state: torch.Tensor,
+     cu_seqlens: torch.Tensor,
++    cu_seqlens_cpu: torch.Tensor | None = None,
++    checkpoint_state: torch.Tensor | None = None,
++    checkpoint_offsets: torch.Tensor | None = None,
++    core_attn_out: torch.Tensor | None = None,
++    packed_qkv: tuple[torch.Tensor, torch.Tensor, torch.Tensor] | None = None,
+ ) -> tuple[torch.Tensor, torch.Tensor]:
+     """Gated DeltaNet over packed sequences: each token applies its decay, then
+     its num_householder delta-rule updates, then reads the state with q.
+@@ -180,6 +232,14 @@ def gated_delta_net_prefill(
+         beta: [tokens, value_heads, num_householder] update strengths.
+         initial_state: [sequences, value_heads, value_dim, key_dim].
+         cu_seqlens: [sequences + 1] token offsets of the sequences.
++        cu_seqlens_cpu: Host copy of the token offsets for chunk metadata.
++        checkpoint_state: Contiguous [sequences, value_heads, value_dim, key_dim]
++            buffer; row `n` receives sequence `n`'s state after
++            `checkpoint_offsets[n]` tokens.
++        checkpoint_offsets: [sequences] token offsets, 0 for none; only
++            multiples of the 64-token chunk below the sequence length are stored.
++        core_attn_out: Flat contiguous destination for compact queries.
++        packed_qkv: Normalized compact queries, normalized keys and packed values.
+ 
+     Returns:
+         The outputs, [tokens, value_heads, value_dim], and the final states,
+@@ -187,7 +247,22 @@ def gated_delta_net_prefill(
+ 
+     """
+     num_householder = k.shape[2]
+-    q, k, v, g, beta = _expand_householder_updates(q, k, v, g, beta)
++    compact_q = packed_qkv is not None or (
++        num_householder > 1 and envs.VLLM_ML5_GDP_PREFILL_FUSE
++    )
++    step_offsets, chunk_indices, chunk_offsets = _householder_chunk_metadata(
++        cu_seqlens, num_householder, cu_seqlens_cpu
++    )
++    # Already L2-normalized when packed.
++    if packed_qkv is not None:
++        packed_qk = packed_qkv
++    elif envs.VLLM_ML5_GDP_PREFILL_ZERO_COPY:
++        packed_qk = pack_prefill_qkv(q, k, v, compact_q=compact_q)
++    else:
++        packed_qk = pack_prefill_qk(q, k, compact_q=compact_q)
++    q, k, v, g, beta = _expand_householder_updates(
++        q, k, v, g, beta, packed_qk, compact_q=compact_q
++    )
+     output, final_state = chunk_gated_delta_rule(
+         q=q,
+         k=k,
+@@ -196,10 +271,21 @@ def gated_delta_net_prefill(
+         beta=beta,
+         initial_state=initial_state,
+         output_final_state=True,
+-        cu_seqlens=_householder_step_offsets(cu_seqlens, num_householder),
+-        use_qk_l2norm_in_kernel=True,
++        cu_seqlens=step_offsets,
++        chunk_indices=chunk_indices,
++        chunk_offsets=chunk_offsets,
++        use_qk_l2norm_in_kernel=packed_qk is None,
++        checkpoint_state=checkpoint_state,
++        # The kernel counts the expanded updates, num_householder per token.
++        checkpoint_offsets=None
++        if checkpoint_offsets is None
++        else checkpoint_offsets * num_householder,
++        core_attn_out=core_attn_out if compact_q else None,
++        output_stride=num_householder if compact_q else 1,
+     )
+     assert final_state is not None, "GDN kernel did not return its final state"
++    if compact_q:
++        return output[0], final_state
+     return output[0].unflatten(0, (-1, num_householder))[:, -1], final_state
+ 
+ 
+@@ -440,13 +526,15 @@ def gdp_prefill_checkpoint_alignment(
+     """The token alignment of the align-mode prefix-cache checkpoints that the
+     layer's prefill emits, or None to leave the scheduler splitting prefills at
+     them. It is also the stride of the states the prefill emits: one chunk, as
+-    cuDNN's stride must be a whole number of its 64-update chunks for any
+-    Householder count.
++    cuDNN's stride, and FLA's checkpoint offsets, must be a whole number of
++    their 64-update chunks for any Householder count.
+ 
+     It is not `get_mamba_prefill_checkpoint_grid`'s Mamba block: checkpoints sit
+     on hash-block boundaries, which the chunk divides. A checkpoint off this
+     grid is not taken, and the scheduler splits that prefill as before."""
+-    if not vllm_config.cache_config.enable_prefix_caching or not prefills_in_cudnn:
++    if not vllm_config.cache_config.enable_prefix_caching or not (
++        prefills_in_cudnn or envs.VLLM_ML5_GDP_FLA_PREFILL_CHECKPOINT
++    ):
+         return None
+     return FLA_CHUNK_SIZE
+ 
+@@ -815,6 +903,10 @@ class MistralGDPAttention(GatedDeltaNetAttention):
+             # o_norm runs over [tokens, local_v_heads * head_v_dim] rows: one
+             # group of head_v_dim per local value head (vllm#67733 tiles them).
+             rows_per_token=1,
++            stride_z_row=(self.q_dim + self.k_dim + self.v_dim + self.output_dim)
++            // self.tp_size
++            if envs.VLLM_ML5_GDP_PREFILL_ZERO_COPY
++            else None,
+             groups_per_row=self.local_v_heads,
+             group_size=self.head_v_dim,
+             x_dtype=vllm_config.model_config.dtype,
+@@ -995,7 +1087,8 @@ class MistralGDPAttention(GatedDeltaNetAttention):
+         self, mixed_qkv: torch.Tensor, decay: torch.Tensor, beta: torch.Tensor
+     ) -> None:
+         """Run cuDNN's prefill over the profile run's tokens, split into batches
+-        of `_warmup_prefill_shapes`. The FLA prefill needs no warmup.
++        of `_warmup_prefill_shapes`. The FLA prefill needs a warmup only to
++        store checkpoints.
+ 
+         cuDNN compiles a kernel per scheme that it picks from a batch's shape. The
+         first prefill of a process with few long sequences ("chain") and the first
+@@ -1011,7 +1104,7 @@ class MistralGDPAttention(GatedDeltaNetAttention):
+         The q, k and v are views of `mixed_qkv` as in `_forward_core`: the strides
+         are part of cuDNN's graph.
+         """
+-        if not self.prefills_in_cudnn:
++        if not (self.prefills_in_cudnn or self._exports_checkpoints):
+             return
+         num_tokens = mixed_qkv.shape[0]
+         _, state_dtype = self.get_state_dtype()
+@@ -1024,6 +1117,11 @@ class MistralGDPAttention(GatedDeltaNetAttention):
+             mixed_qkv.dtype,
+             state_dtype,
+         )
++        if not self.prefills_in_cudnn:
++            self._warm_up_fla_checkpoint_prefill(
++                mixed_qkv, decay, beta, layer_key, state_dtype
++            )
++            return
+         # A prefill that emits checkpoints runs other kernels.
+         strides = (0, FLA_CHUNK_SIZE) if self._exports_checkpoints else (0,)
+         shapes = [
+@@ -1070,6 +1168,63 @@ class MistralGDPAttention(GatedDeltaNetAttention):
+             )
+             _WARMED_UP_PREFILLS.add((layer_key, num_sequences, length, every_n_tokens))
+ 
++    def _warm_up_fla_checkpoint_prefill(
++        self,
++        mixed_qkv: torch.Tensor,
++        decay: torch.Tensor,
++        beta: torch.Tensor,
++        layer_key: tuple[object, ...],
++        state_dtype: torch.dtype,
++    ) -> None:
++        """Autotune FLA's checkpoint-storing kernel variant, which the profile
++        run's prefill does not reach. Its autotune key holds no sequence length:
++        one two-chunk sequence with a checkpoint after the first chunk suffices,
++        once per layer dimensions."""
++        num_tokens = 2 * FLA_CHUNK_SIZE
++        key = (layer_key, 1, num_tokens, FLA_CHUNK_SIZE)
++        if key in _WARMED_UP_PREFILLS:
++            return
++        try:
++            if mixed_qkv.shape[0] < num_tokens:
++                mixed_qkv, decay, beta = (
++                    x.new_zeros(num_tokens, *x.shape[1:])
++                    for x in (mixed_qkv, decay, beta)
++                )
++            q, k, v = self._split_qkv(mixed_qkv[:num_tokens])
++            g, beta_values = self._gates(
++                decay[:num_tokens], self._beta_logits(beta[:num_tokens])
++            )
++            state = q.new_zeros(
++                1,
++                self.local_v_heads,
++                self.head_v_dim,
++                self.head_k_dim,
++                dtype=state_dtype,
++            )
++            cu_seqlens_cpu = torch.tensor([0, num_tokens], dtype=torch.int32)
++            gated_delta_net_prefill(
++                q,
++                k,
++                v,
++                g,
++                beta_values,
++                state,
++                cu_seqlens_cpu.to(q.device),
++                cu_seqlens_cpu=cu_seqlens_cpu,
++                checkpoint_state=torch.empty_like(state),
++                checkpoint_offsets=torch.tensor(
++                    [FLA_CHUNK_SIZE], dtype=torch.int32, device=q.device
++                ),
++            )
++        except Exception:
++            logger.warning(
++                "GDP FLA checkpoint prefill warmup failed for layer %s; the "
++                "first prefill may autotune its kernel.",
++                self.prefix,
++                exc_info=True,
++            )
++        _WARMED_UP_PREFILLS.add(key)
++
+     def _metadata(self) -> GDNAttentionMetadata | None:
+         metadata_map = get_forward_context().attn_metadata
+         if metadata_map is None:
+@@ -1254,9 +1409,20 @@ class MistralGDPAttention(GatedDeltaNetAttention):
+                     else slice(metadata.num_spec_decode_tokens)
+                 )
+                 assert spec_rows is not None, "A mixed batch needs its token indices"
+-                core_output[spec_rows] = self._forward_spec(
+-                    metadata, mixed_qkv[spec_rows], decay[spec_rows], beta[spec_rows]
++                spec_output = (
++                    core_output[spec_rows]
++                    if not has_non_spec and envs.VLLM_ML5_GDP_DECODE_FUSE_GATES
++                    else None
+                 )
++                result = self._forward_spec(
++                    metadata,
++                    mixed_qkv[spec_rows],
++                    decay[spec_rows],
++                    beta[spec_rows],
++                    output=spec_output,
++                )
++                if spec_output is None:
++                    core_output[spec_rows] = result
+                 if has_non_spec:
+                     rows = metadata.non_spec_token_indx
+                     assert rows is not None, "A mixed batch needs its token indices"
+@@ -1291,6 +1457,7 @@ class MistralGDPAttention(GatedDeltaNetAttention):
+         mixed_qkv: torch.Tensor,
+         decay: torch.Tensor,
+         beta: torch.Tensor,
++        output: torch.Tensor | None = None,
+     ) -> torch.Tensor:
+         """Verify the speculative windows: each starts from the state after the
+         previous step's last accepted token and stores its state after every
+@@ -1322,9 +1489,10 @@ class MistralGDPAttention(GatedDeltaNetAttention):
+             max_query_len=state_indices.shape[1],
+             validate_data=False,
+         )
+-        output = mixed_qkv.new_empty(
+-            mixed_qkv.shape[0], self.local_v_heads, self.head_v_dim
+-        )
++        if output is None:
++            output = mixed_qkv.new_empty(
++                mixed_qkv.shape[0], self.local_v_heads, self.head_v_dim
++            )
+         self._decode(
+             mixed_qkv,
+             decay,
+@@ -1350,7 +1518,7 @@ class MistralGDPAttention(GatedDeltaNetAttention):
+     ) -> None:
+         """The delta rule over convolved windows of tokens, in Cake when it runs
+         their width and every window is full. Ragged windows, where a proposer
+-        drafted fewer tokens, take FLA, which reads them from `query_start_loc`.
++        drafted fewer tokens, use the offsets from `query_start_loc`.
+         Updates their slots and writes their outputs in place. `beta_logits` are
+         [tokens, heads, householder]. `kv_out` holds `gdn_decode_prep`'s
+         update-major k and v instead of `mixed_qkv`; `window_slots` are the
+@@ -1379,7 +1547,30 @@ class MistralGDPAttention(GatedDeltaNetAttention):
+                 window_slots,
+             )
+             return
+-        g, beta = self._gates(decay, beta_logits)
++        fast_decode = envs.VLLM_ML5_FAST_GDP_DECODE and current_platform.is_cuda()
++        fuse = fast_decode and envs.VLLM_ML5_GDP_DECODE_FUSE_GATES
++        if fuse:
++            g, beta = decay, beta_logits
++        else:
++            g, beta = self._gates(decay, beta_logits)
++        if fast_decode and try_gdp_decode_triton(
++            q,
++            k,
++            v,
++            g,
++            beta,
++            ssm_state,
++            state_indices,
++            query_start_loc,
++            num_accepted_tokens,
++            output,
++            a_log=self.A_log if fuse else None,
++            dt_bias=self.dt_bias if fuse else None,
++            decay_lower_bound=self.decay_lower_bound if fuse else None,
++        ):
++            return
++        if fuse:
++            g, beta = self._gates(decay, beta_logits)
+         output.copy_(
+             gated_delta_net_decode(
+                 q,
+@@ -1413,7 +1604,22 @@ class MistralGDPAttention(GatedDeltaNetAttention):
+         query_start_loc = metadata.non_spec_query_start_loc
+         assert state_indices is not None and query_start_loc is not None
+ 
+-        if metadata.num_prefills:
++        packed_qkv = None
++        if (
++            metadata.num_prefills
++            and envs.VLLM_ML5_GDP_PREFILL_CONV_PACK
++            and not self.prefills_in_cudnn
++            and (
++                self.local_k_heads,
++                self.local_v_heads,
++                self.num_householder,
++                self.head_k_dim,
++                self.head_v_dim,
++            )
++            == (24, 24, 3, 128, 64)
++        ):
++            packed_qkv = conv_pack_prefill(mixed_qkv, conv_weight, conv_state, metadata)
++        if metadata.num_prefills and packed_qkv is None:
+             mixed_qkv = causal_conv1d_fn(
+                 mixed_qkv.transpose(0, 1),
+                 conv_weight,
+@@ -1425,7 +1631,7 @@ class MistralGDPAttention(GatedDeltaNetAttention):
+                 query_start_loc=query_start_loc,
+                 metadata=metadata,
+             ).transpose(0, 1)
+-        else:
++        elif not metadata.num_prefills:
+             mixed_qkv = causal_conv1d_update(
+                 mixed_qkv,
+                 conv_state,
+@@ -1507,10 +1713,27 @@ class MistralGDPAttention(GatedDeltaNetAttention):
+                     )
+                 return
+             initial_state = ssm_state[prefill_indices]
+-            initial_state[~prefill_has_state] = 0
++            initial_state.masked_fill_(~prefill_has_state.view(-1, 1, 1, 1), 0)
+             g, beta = self._gates(
+                 decay[num_decode_tokens:], beta_logits[num_decode_tokens:]
+             )
++            checkpoint = metadata.checkpoint if self._exports_checkpoints else None
++            checkpoint_state = prefill_checkpoints = prefill_offsets = None
++            if checkpoint is not None:
++                num_rows = checkpoint.checkpoint_offsets.shape[0]
++                checkpoint_state = ssm_state.new_empty(num_rows, *ssm_state.shape[1:])
++                # The prefill runs the trailing checkpoint rows.
++                first = num_rows - initial_state.shape[0]
++                prefill_checkpoints = checkpoint_state[first:]
++                prefill_offsets = checkpoint.checkpoint_offsets[first:]
++            dest = output[num_decode_tokens:]
++            direct = (
++                envs.VLLM_ML5_GDP_PREFILL_ZERO_COPY
++                and (packed_qkv is not None or envs.VLLM_ML5_GDP_PREFILL_FUSE)
++                and self.num_householder > 1
++                and dest.is_contiguous()
++                and dest.dtype == q.dtype
++            )
+             prefill_output, final_state = gated_delta_net_prefill(
+                 q[num_decode_tokens:],
+                 k[num_decode_tokens:],
+@@ -1519,9 +1742,24 @@ class MistralGDPAttention(GatedDeltaNetAttention):
+                 beta,
+                 initial_state,
+                 prefill_starts,
++                cu_seqlens_cpu=metadata.prefill_query_start_loc_cpu,
++                checkpoint_state=prefill_checkpoints,
++                checkpoint_offsets=prefill_offsets,
++                packed_qkv=packed_qkv,
++                core_attn_out=dest.view(-1) if direct else None,
+             )
+-            output[num_decode_tokens:] = prefill_output
++            if not direct:
++                dest.copy_(prefill_output)
+             ssm_state[prefill_indices] = final_state.to(ssm_state.dtype)
++            if checkpoint is not None:
++                self._checkpoint_exporter.export(
++                    checkpoint,
++                    raw_qkv=conv_input,
++                    conv_state=conv_state,
++                    cu_seqlens=query_start_loc,
++                    recurrent_checkpoint=checkpoint_state,
++                    recurrent_state=ssm_state,
++                )
+ 
+     def forward(
+         self,
+diff --git a/vllm/models/mistral/mistral_large5/nvidia/gdp_decode_triton.py b/vllm/models/mistral/mistral_large5/nvidia/gdp_decode_triton.py
+new file mode 100644
+index 0000000..fb7137e
+--- /dev/null
++++ b/vllm/models/mistral/mistral_large5/nvidia/gdp_decode_triton.py
+@@ -0,0 +1,223 @@
++# SPDX-License-Identifier: Apache-2.0
++# SPDX-FileCopyrightText: Copyright contributors to the vLLM project
++"""Fused three-Householder recurrent decode for ML5."""
++
++import torch
++
++from vllm.third_party.flash_linear_attention.ops.op import exp
++from vllm.triton_utils import tl, tldevice, triton
++
++
++@triton.jit(do_not_specialize=["num_slots", "num_tokens"])
++def _gdp_decode_kernel(
++    Q,
++    K,
++    V,
++    G,
++    Beta,
++    A_log_ptr,
++    Dt_bias_ptr,
++    DECAY_LOWER_BOUND,
++    State,
++    Slots,
++    Offsets,
++    Accepted,
++    Out,
++    num_slots,
++    num_tokens,
++    Q_STRIDES: tl.constexpr,
++    K_STRIDES: tl.constexpr,
++    V_STRIDES: tl.constexpr,
++    G_STRIDES: tl.constexpr,
++    BETA_STRIDES: tl.constexpr,
++    SLOT_STRIDES: tl.constexpr,
++    STATE_STRIDE: tl.constexpr,
++    WINDOW: tl.constexpr,
++    H: tl.constexpr,
++    BK: tl.constexpr,
++    VALUE_DIM: tl.constexpr,
++    BV: tl.constexpr,
++    SCALE: tl.constexpr,
++    FUSE_GATES: tl.constexpr,
++    HAS_LOWER_BOUND: tl.constexpr,
++):
++    seq, head, tile_v = tl.program_id(0), tl.program_id(1), tl.program_id(2)
++    start = tl.load(Offsets + seq).to(tl.int64)
++    end = tl.load(Offsets + seq + 1).to(tl.int64)
++    if start < 0 or end > num_tokens or end <= start or end - start > WINDOW:
++        return
++
++    slots = Slots + seq.to(tl.int64) * SLOT_STRIDES[0]
++    src_col = 0
++    if Accepted is not None:
++        src_col = tl.load(Accepted + seq).to(tl.int64) - 1
++        if src_col < 0 or src_col >= WINDOW:
++            return
++    src_slot = tl.load(slots + src_col * SLOT_STRIDES[1]).to(tl.int64)
++    if src_slot <= 0 or src_slot >= num_slots:
++        return
++
++    key = tl.arange(0, BK)
++    value = tile_v * BV + tl.arange(0, BV)
++    state_tile = State + (head * VALUE_DIM + value[:, None]) * BK + key[None, :]
++    state = tl.load(state_tile + src_slot * STATE_STRIDE)
++
++    if FUSE_GATES:
++        # Match PyTorch FP32 gate rounding before the recurrent updates.
++        neg_exp_a = -tldevice.exp(tl.load(A_log_ptr + head).to(tl.float32))
++        dt_b = tl.load(Dt_bias_ptr + head).to(tl.float32)
++
++    for token in range(start, end):
++        g = tl.load(G + token * G_STRIDES[0] + head * G_STRIDES[1])
++        if FUSE_GATES:
++            x = g.to(tl.float32) + dt_b
++            softplus = tl.where(x <= 20.0, tldevice.log1p(tldevice.exp(x)), x)
++            g = neg_exp_a * softplus
++            if HAS_LOWER_BOUND:
++                g = tl.maximum(g, DECAY_LOWER_BOUND)
++        state *= exp(g)
++        k_ptr = K + token * K_STRIDES[0] + head * K_STRIDES[1] + key
++        v_ptr = V + token * V_STRIDES[0] + head * V_STRIDES[1] + value
++        beta_ptr = Beta + token * BETA_STRIDES[0] + head * BETA_STRIDES[1]
++        for update in tl.static_range(3):
++            k = tl.load(k_ptr + update * K_STRIDES[2]).to(tl.float32)
++            v = tl.load(v_ptr + update * V_STRIDES[2]).to(tl.float32)
++            beta = tl.load(beta_ptr + update * BETA_STRIDES[2])
++            if FUSE_GATES:
++                beta = tldevice.div_rn(1.0, 1.0 + tldevice.exp(-beta.to(tl.float32)))
++            k = k / tl.sqrt(tl.sum(k * k) + 1e-6)
++            v -= tl.sum(state * k[None, :], 1)
++            v *= beta
++            state += v[:, None] * k[None, :]
++
++        q = tl.load(Q + token * Q_STRIDES[0] + head * Q_STRIDES[1] + key)
++        q = q.to(tl.float32)
++        q = q / tl.sqrt(tl.sum(q * q) + 1e-6)
++        q *= SCALE
++        result = tl.sum(state * q[None, :], 1)
++        tl.store(Out + (token * H + head) * VALUE_DIM + value, result)
++
++        # Snapshot columns are relative to the window, independent of src_col.
++        dst_slot = tl.load(slots + (token - start) * SLOT_STRIDES[1]).to(tl.int64)
++        if dst_slot > 0 and dst_slot < num_slots:
++            tl.store(state_tile + dst_slot * STATE_STRIDE, state)
++
++
++def try_gdp_decode_triton(
++    q: torch.Tensor,
++    k: torch.Tensor,
++    v: torch.Tensor,
++    g: torch.Tensor,
++    beta: torch.Tensor,
++    state: torch.Tensor,
++    state_indices: torch.Tensor,
++    query_start_loc: torch.Tensor,
++    num_accepted_tokens: torch.Tensor | None,
++    output: torch.Tensor,
++    a_log: torch.Tensor | None = None,
++    dt_bias: torch.Tensor | None = None,
++    decay_lower_bound: float | None = None,
++) -> bool:
++    """Write outputs and FP32 snapshots in place for supported decode layouts."""
++    num_tokens = q.shape[0]
++    key_dim, value_dim, num_updates = 128, 64, 3
++    heads = q.shape[1] if q.ndim == 3 else 0
++    if a_log is not None:
++        if (
++            heads not in (24, 32, 64)
++            or dt_bias is None
++            or a_log.shape != (heads,)
++            or dt_bias.shape != (heads,)
++            or not a_log.is_contiguous()
++            or not dt_bias.is_contiguous()
++            or a_log.device != q.device
++            or dt_bias.device != q.device
++            or any(
++                t.dtype not in (torch.bfloat16, torch.float32)
++                for t in (g, beta, a_log, dt_bias)
++            )
++        ):
++            return False
++    elif heads != 24 or g.dtype != torch.float32 or beta.dtype != torch.float32:
++        return False
++    if (
++        q.shape != (num_tokens, heads, key_dim)
++        or k.shape != (num_tokens, heads, num_updates, key_dim)
++        or v.shape != (num_tokens, heads, num_updates, value_dim)
++        or g.shape != (num_tokens, heads)
++        or beta.shape != (num_tokens, heads, num_updates)
++        or output.shape != (num_tokens, heads, value_dim)
++        or state.shape[1:] != (heads, value_dim, key_dim)
++        or state.dtype != torch.float32
++        or q.dtype not in (torch.float16, torch.bfloat16, torch.float32)
++        or output.dtype != q.dtype
++        or any(t.stride(-1) != 1 for t in (q, k, v))
++        or state.stride()[1:] != (value_dim * key_dim, key_dim, 1)
++        or state.stride(0) < heads * value_dim * key_dim
++        or not output.is_contiguous()
++        or state_indices.ndim != 2
++    ):
++        return False
++
++    num_seqs, window = state_indices.shape
++    index_dtypes = (torch.int32, torch.int64)
++    if (
++        not num_seqs
++        or not 1 <= window <= 4
++        or (num_accepted_tokens is None and window != 1)
++        or query_start_loc.shape != (num_seqs + 1,)
++        or not query_start_loc.is_contiguous()
++        or query_start_loc.dtype not in index_dtypes
++        or state_indices.dtype not in index_dtypes
++        or (
++            num_accepted_tokens is not None
++            and (
++                num_accepted_tokens.shape != (num_seqs,)
++                or not num_accepted_tokens.is_contiguous()
++                or num_accepted_tokens.dtype not in index_dtypes
++                or num_accepted_tokens.device != q.device
++            )
++        )
++        or not q.is_cuda
++        or any(
++            t.device != q.device
++            for t in (k, v, g, beta, state, state_indices, query_start_loc, output)
++        )
++    ):
++        return False
++
++    block_v = 32
++    _gdp_decode_kernel[(num_seqs, heads, value_dim // block_v)](
++        q,
++        k,
++        v,
++        g,
++        beta,
++        a_log,
++        dt_bias,
++        decay_lower_bound if decay_lower_bound is not None else 0.0,
++        state,
++        state_indices,
++        query_start_loc,
++        num_accepted_tokens,
++        output,
++        state.shape[0],
++        num_tokens,
++        Q_STRIDES=q.stride(),
++        K_STRIDES=k.stride(),
++        V_STRIDES=v.stride(),
++        G_STRIDES=g.stride(),
++        BETA_STRIDES=beta.stride(),
++        SLOT_STRIDES=state_indices.stride(),
++        STATE_STRIDE=state.stride(0),
++        WINDOW=window,
++        H=heads,
++        BK=key_dim,
++        VALUE_DIM=value_dim,
++        BV=block_v,
++        SCALE=key_dim**-0.5,
++        FUSE_GATES=a_log is not None,
++        HAS_LOWER_BOUND=decay_lower_bound is not None,
++        num_warps=4,
++    )
++    return True
+diff --git a/vllm/models/mistral/mistral_large5/nvidia/gdp_prefill_conv_pack.py b/vllm/models/mistral/mistral_large5/nvidia/gdp_prefill_conv_pack.py
+new file mode 100644
+index 0000000..42bd2b4
+--- /dev/null
++++ b/vllm/models/mistral/mistral_large5/nvidia/gdp_prefill_conv_pack.py
+@@ -0,0 +1,170 @@
++# SPDX-License-Identifier: Apache-2.0
++# SPDX-FileCopyrightText: Copyright contributors to the vLLM project
++"""Width-four GDP prefill convolution into compact Householder layout."""
++
++import torch
++
++from vllm import envs
++from vllm.platforms import current_platform
++from vllm.third_party.flash_linear_attention.ops.l2norm import USE_DEFAULT_FLA_NORM
++from vllm.triton_utils import tl, triton
++from vllm.v1.attention.backends.gdn_attn import GDNAttentionMetadata
++
++from .gdp_prefill_prep import HEADS, KEY_DIM, UPDATES, VALUE_DIM
++
++CHANNELS = HEADS * (KEY_DIM + UPDATES * (KEY_DIM + VALUE_DIM))
++
++
++@triton.jit
++def _conv_pack_kernel(
++    X,
++    W,
++    State,
++    Slots,
++    HasState,
++    Starts,
++    Seq,
++    Tile,
++    Q,
++    K,
++    V,
++    stride_x_token,
++    stride_w_channel,
++    stride_w_tap,
++    stride_state_slot,
++    stride_state_channel,
++    stride_state_token,
++    stride_slot,
++    H: tl.constexpr,
++    R: tl.constexpr,
++    D: tl.constexpr,
++    DV: tl.constexpr,
++):
++    pid = tl.program_id(0)
++    seq = tl.load(Seq + pid)
++    if seq < 0:
++        return
++    slot = tl.load(Slots + seq * stride_slot).to(tl.int64)
++    if slot <= 0:
++        return
++    start = tl.load(Starts + seq).to(tl.int64)
++    length = tl.load(Starts + seq + 1) - start
++    tile = tl.load(Tile + pid)
++    t = tile * 8 + tl.arange(0, 8)
++    c = tl.arange(0, D)
++    group = tl.program_id(1)
++    is_v = group >= H * (1 + R)
++    width = tl.where(is_v, DV, D)
++    base = tl.where(is_v, H * (1 + R) * D + (group - H * (1 + R)) * DV, group * D)
++    channel = base + c
++    state = State + slot * stride_state_slot + channel * stride_state_channel
++    x = X + start * stride_x_token + channel
++    has_state = tl.load(HasState + seq).to(tl.int1)
++    valid = (t[:, None] < length) & (c[None, :] < width)
++    acc = tl.full((8, D), 0, tl.float32)
++    for j in tl.static_range(4):
++        pos = t[:, None] + j - 3
++        value = tl.load(x[None, :] + pos * stride_x_token, valid & (pos >= 0), 0.0)
++        if j < 3:
++            history = tl.load(
++                state[None, :] + (pos + 3) * stride_state_token,
++                valid & (pos < 0) & has_state,
++                0.0,
++            )
++            value = tl.where(pos < 0, history, value)
++        w = tl.load(W + channel * stride_w_channel + j * stride_w_tap, c < width, 0.0)
++        acc += value.to(tl.float32) * w[None, :].to(tl.float32)
++
++    # Only tile zero consumes old history and owns the cache update.
++    if tile == 0:
++        i = tl.arange(0, 4)[:, None]
++        tail = length - 3 + i
++        mask = (i < 3) & (c[None, :] < width)
++        raw = tl.load(x[None, :] + tail * stride_x_token, mask & (tail >= 0), 0.0)
++        prev = tl.load(
++            state[None, :] + (tail + 3) * stride_state_token,
++            mask & (tail < 0) & has_state,
++            0.0,
++        )
++        tl.debug_barrier()
++        tl.store(
++            state[None, :] + i * stride_state_token, tl.where(tail < 0, prev, raw), mask
++        )
++
++    y = (acc / (1 + tl.exp(-acc))).to(tl.bfloat16)
++    token = start + t
++    index = (group - H) % (H * R)
++    row = (token * R + index % R) * H + index // R
++    if is_v:
++        tl.store(V + row[:, None] * DV + c[None, :], y, valid)
++    else:
++        z = y.to(tl.float32)
++        z *= tl.rsqrt(tl.sum(z * z, axis=1) + 1e-6)[:, None]
++        if group < H:
++            tl.store(Q + (token * H + group)[:, None] * D + c[None, :], z, valid)
++        else:
++            tl.store(K + row[:, None] * D + c[None, :], z, valid)
++
++
++def conv_pack_prefill(
++    x: torch.Tensor,
++    weight: torch.Tensor,
++    state: torch.Tensor,
++    metadata: GDNAttentionMetadata,
++) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor] | None:
++    slots = metadata.non_spec_state_indices_tensor
++    starts = metadata.non_spec_query_start_loc
++    has_state = metadata.has_initial_state
++    tiles = (metadata.nums_dict or {}).get(8)
++    if (
++        metadata.num_decode_tokens
++        or envs.VLLM_BATCH_INVARIANT
++        or USE_DEFAULT_FLA_NORM
++        or x.shape[1] != CHANNELS
++        or x.stride(1) != 1
++        or weight.shape != (CHANNELS, 4)
++        or state.shape[1] != CHANNELS
++        or state.shape[2] < 3
++        or x.dtype != torch.bfloat16
++        or state.dtype != x.dtype
++        or slots is None
++        or slots.ndim != 1
++        or starts is None
++        or not starts.is_contiguous()
++        or has_state is None
++        or not has_state.is_contiguous()
++        or tiles is None
++        or not tiles["tot"]
++        or tiles["batch_ptr"] is None
++        or tiles["token_chunk_offset_ptr"] is None
++        or not current_platform.is_device_capability(121)
++    ):
++        return None
++
++    n = x.shape[0]
++    q = x.new_empty(1, n, HEADS, KEY_DIM)
++    k = x.new_empty(1, n * UPDATES, HEADS, KEY_DIM)
++    v = x.new_empty(1, n * UPDATES, HEADS, VALUE_DIM)
++    _conv_pack_kernel[(tiles["tot"], HEADS * (1 + 2 * UPDATES))](
++        x,
++        weight,
++        state,
++        slots,
++        has_state,
++        starts,
++        tiles["batch_ptr"],
++        tiles["token_chunk_offset_ptr"],
++        q,
++        k,
++        v,
++        x.stride(0),
++        *weight.stride(),
++        *state.stride(),
++        slots.stride(0),
++        HEADS,
++        UPDATES,
++        KEY_DIM,
++        VALUE_DIM,
++        num_warps=4,
++    )
++    return q, k, v
+diff --git a/vllm/models/mistral/mistral_large5/nvidia/gdp_prefill_prep.py b/vllm/models/mistral/mistral_large5/nvidia/gdp_prefill_prep.py
+new file mode 100644
+index 0000000..3b6671d
+--- /dev/null
++++ b/vllm/models/mistral/mistral_large5/nvidia/gdp_prefill_prep.py
+@@ -0,0 +1,138 @@
++# SPDX-License-Identifier: Apache-2.0
++# SPDX-FileCopyrightText: Copyright contributors to the vLLM project
++"""Fused q/k L2 normalization and Householder packing for FLA GDP prefill."""
++
++import torch
++
++import vllm.envs as envs
++from vllm.platforms import current_platform
++from vllm.third_party.flash_linear_attention.ops.l2norm import USE_DEFAULT_FLA_NORM
++from vllm.triton_utils import tl, triton
++
++HEADS, UPDATES, KEY_DIM, VALUE_DIM = 24, 3, 128, 64
++MIN_TOKENS = 512
++# The row tile, warps and eps of `l2norm_fwd_kernel2`.
++_BLOCK_ROWS = 32
++_NUM_WARPS = 4
++_EPS = 1e-6
++
++
++@triton.jit
++def _pack_prefill_qk_kernel(
++    q_ptr: tl.tensor,
++    k_ptr: tl.tensor,
++    q_out_ptr: tl.tensor,
++    k_out_ptr: tl.tensor,
++    v_ptr,
++    v_out_ptr,
++    stride_v_tok,
++    stride_v_head,
++    stride_v_update,
++    num_rows: tl.tensor,
++    stride_q_tok: tl.tensor,
++    stride_q_head: tl.tensor,
++    stride_k_tok: tl.tensor,
++    stride_k_head: tl.tensor,
++    stride_k_update: tl.tensor,
++    eps: tl.tensor,
++    HEADS: tl.constexpr,
++    UPDATES: tl.constexpr,
++    KEY_DIM: tl.constexpr,
++    VALUE_DIM: tl.constexpr,
++    BLOCK_ROWS: tl.constexpr,
++    COMPACT_Q: tl.constexpr,
++) -> None:
++    # Output row (step * HEADS + head), step = token * UPDATES + update.
++    rows = tl.program_id(0).to(tl.int64) * BLOCK_ROWS + tl.arange(0, BLOCK_ROWS)
++    cols = tl.arange(0, KEY_DIM)[None, :]
++    head = rows % HEADS
++    step = rows // HEADS
++    tok = step // UPDATES
++    update = step % UPDATES
++    mask = (rows < num_rows)[:, None]
++    out = rows[:, None] * KEY_DIM + cols
++
++    k_off = tok * stride_k_tok + head * stride_k_head + update * stride_k_update
++    k = tl.load(k_ptr + k_off[:, None] + cols, mask, other=0.0).to(tl.float32)
++    k *= tl.rsqrt(tl.sum(k * k, axis=1) + eps)[:, None]
++    tl.store(k_out_ptr + out, k.to(k_out_ptr.dtype.element_ty), mask)
++    if v_ptr is not None:
++        v_off = tok * stride_v_tok + head * stride_v_head + update * stride_v_update
++        v_cols = tl.arange(0, VALUE_DIM)[None, :]
++        v = tl.load(v_ptr + v_off[:, None] + v_cols, mask, other=0.0)
++        tl.store(v_out_ptr + rows[:, None] * VALUE_DIM + v_cols, v, mask)
++    # Only the last update reads the state with q: the others get zeros.
++    q_off = tok * stride_q_tok + head * stride_q_head
++    q_mask = mask & (update == UPDATES - 1)[:, None]
++    q = tl.load(q_ptr + q_off[:, None] + cols, q_mask, other=0.0).to(tl.float32)
++    q *= tl.rsqrt(tl.sum(q * q, axis=1) + eps)[:, None]
++    if COMPACT_Q:
++        out = (tok * HEADS + head)[:, None] * KEY_DIM + cols
++        mask = q_mask
++    tl.store(q_out_ptr + out, q.to(q_out_ptr.dtype.element_ty), mask)
++
++
++def pack_prefill_qk(
++    q: torch.Tensor, k: torch.Tensor, *, compact_q: bool = False
++) -> tuple[torch.Tensor, torch.Tensor] | None:
++    """The L2-normalized q, [tokens, heads, key_dim], and k, [tokens, heads,
++    updates, key_dim], in `_expand_householder_updates`' layout, or None for
++    unsupported inputs. With `compact_q`, q has one row per token."""
++    if not envs.VLLM_ML5_GDP_PREFILL_PACK_QK:
++        return None
++    return pack_prefill_qkv(q, k, None, compact_q=compact_q)
++
++
++def pack_prefill_qkv(
++    q: torch.Tensor, k: torch.Tensor, v: torch.Tensor | None, *, compact_q: bool = False
++):
++    """Pack supported GDP inputs, optionally including unnormalized values."""
++    num_tokens = q.shape[0]
++    if v is not None and (
++        v.shape != (num_tokens, HEADS, UPDATES, VALUE_DIM)
++        or v.stride(-1) != 1
++        or v.dtype != q.dtype
++        or v.device != q.device
++    ):
++        return None
++    if (
++        envs.VLLM_BATCH_INVARIANT
++        or USE_DEFAULT_FLA_NORM
++        or num_tokens < MIN_TOKENS
++        or q.shape != (num_tokens, HEADS, KEY_DIM)
++        or k.shape != (num_tokens, HEADS, UPDATES, KEY_DIM)
++        or q.dtype != torch.bfloat16
++        or k.dtype != torch.bfloat16
++        or q.stride(-1) != 1
++        or k.stride(-1) != 1
++        or k.device != q.device
++        or not current_platform.is_device_capability(121)
++    ):
++        return None
++    return _pack_qk(q, k, v, compact_q=compact_q)
++
++
++def _pack_qk(
++    q: torch.Tensor,
++    k: torch.Tensor,
++    v: torch.Tensor | None = None,
++    *,
++    compact_q: bool = False,
++):
++    num_tokens = q.shape[0]
++    num_queries = num_tokens if compact_q else num_tokens * UPDATES
++    q_out = q.new_empty(1, num_queries, HEADS, KEY_DIM)
++    k_out = k.new_empty(1, num_tokens * UPDATES, HEADS, KEY_DIM)
++    v_out = (
++        None if v is None else v.new_empty(1, num_tokens * UPDATES, HEADS, VALUE_DIM)
++    )
++    v_strides = (0, 0, 0) if v is None else v.stride()[:3]
++    num_rows = num_tokens * UPDATES * HEADS
++    _pack_prefill_qk_kernel[(triton.cdiv(num_rows, _BLOCK_ROWS),)](
++        q, k, q_out, k_out, v, v_out, *v_strides, num_rows,
++        q.stride(0), q.stride(1), k.stride(0), k.stride(1), k.stride(2), _EPS,
++        HEADS=HEADS, UPDATES=UPDATES, KEY_DIM=KEY_DIM, BLOCK_ROWS=_BLOCK_ROWS,
++        VALUE_DIM=VALUE_DIM, COMPACT_Q=compact_q,
++        num_warps=_NUM_WARPS,
++    )  # fmt: skip
++    return (q_out, k_out) if v_out is None else (q_out, k_out, v_out)
+diff --git a/vllm/third_party/flash_linear_attention/ops/chunk.py b/vllm/third_party/flash_linear_attention/ops/chunk.py
+index cc7d78e..87ce3cc 100644
+--- a/vllm/third_party/flash_linear_attention/ops/chunk.py
++++ b/vllm/third_party/flash_linear_attention/ops/chunk.py
+@@ -35,6 +35,7 @@ def chunk_gated_delta_rule_fwd(
+     core_attn_out: torch.Tensor | None = None,
+     checkpoint_state: torch.Tensor | None = None,
+     checkpoint_offsets: torch.Tensor | None = None,
++    output_stride: int = 1,
+ ):
+     g = chunk_local_cumsum(
+         g, chunk_size=FLA_CHUNK_SIZE, cu_seqlens=cu_seqlens, chunk_indices=chunk_indices
+@@ -83,6 +84,7 @@ def chunk_gated_delta_rule_fwd(
+         cu_seqlens=cu_seqlens,
+         chunk_indices=chunk_indices,
+         core_attn_out=core_attn_out,
++        output_stride=output_stride,
+     )
+     if SUPPRESS_LEVEL < 3:
+         return g, o, A, final_state, None, None, None
+@@ -111,6 +113,7 @@ class ChunkGatedDeltaRuleFunction(torch.autograd.Function):
+         core_attn_out: torch.Tensor | None = None,
+         checkpoint_state: torch.Tensor | None = None,
+         checkpoint_offsets: torch.Tensor | None = None,
++        output_stride: int = 1,
+     ):
+         if use_qk_l2norm_in_kernel:
+             q = l2norm_fwd(q)
+@@ -131,6 +134,7 @@ class ChunkGatedDeltaRuleFunction(torch.autograd.Function):
+             core_attn_out=core_attn_out,
+             checkpoint_state=checkpoint_state,
+             checkpoint_offsets=checkpoint_offsets,
++            output_stride=output_stride,
+         )
+         ctx.scale = scale
+         ctx.use_qk_l2norm_in_kernel = use_qk_l2norm_in_kernel
+@@ -159,6 +163,7 @@ def chunk_gated_delta_rule(
+     core_attn_out: torch.Tensor | None = None,
+     checkpoint_state: torch.Tensor | None = None,
+     checkpoint_offsets: torch.Tensor | None = None,
++    output_stride: int = 1,
+ ):
+     r"""
+     Args:
+@@ -190,9 +195,14 @@ def chunk_gated_delta_rule(
+         checkpoint_offsets (Optional[torch.Tensor]):
+             Token offsets of shape `[N]`, `0` for none. Only multiples of the 64-token
+             chunk below the sequence length are stored.
++        output_stride (int):
++            Steps per query and output. For strides greater than 1, each sequence
++            length must be a multiple of the stride and q has shape
++            `[B, T // output_stride, H, K]`. Each query reads the state after the
++            last step of its group. Sequence offsets are measured in steps.
+     Returns:
+         o (torch.Tensor):
+-            Outputs of shape `[B, T, H, V]`.
++            Outputs of shape `[B, T // output_stride, H, V]`.
+         final_state (torch.Tensor):
+             Final state of shape `[N, H, V, K]` if `output_final_state=True` else `None`.
+ 
+@@ -277,5 +287,6 @@ def chunk_gated_delta_rule(
+         core_attn_out,
+         checkpoint_state,
+         checkpoint_offsets,
++        output_stride,
+     )
+     return o, final_state
+diff --git a/vllm/third_party/flash_linear_attention/ops/chunk_o.py b/vllm/third_party/flash_linear_attention/ops/chunk_o.py
+index 219c8ed..b0438d5 100644
+--- a/vllm/third_party/flash_linear_attention/ops/chunk_o.py
++++ b/vllm/third_party/flash_linear_attention/ops/chunk_o.py
+@@ -12,6 +12,8 @@
+ 
+ import torch
+ 
++from vllm import envs
++from vllm.platforms import current_platform
+ from vllm.triton_utils import tl, triton
+ 
+ from .index import prepare_chunk_indices
+@@ -22,6 +24,17 @@ BKV_LIST = [64, 128] if check_shared_mem() else [32, 64]
+ NUM_WARPS = [2, 4] if is_nvidia_hopper else [2, 4, 8]
+ 
+ 
++def _prune_configs(configs, named_args, **kwargs):
++    if (
++        envs.VLLM_ML5_GDP_PREFILL_ZERO_COPY
++        and kwargs["OUTPUT_STRIDE"] > 1
++        and kwargs["V"] == 64
++        and current_platform.is_device_capability(121)
++    ):
++        return [c for c in configs if c.kwargs["BV"] == 64 and c.num_warps == 2]
++    return configs
++
++
+ @triton.heuristics(
+     {
+         "USE_G": lambda args: args["g"] is not None,
+@@ -36,7 +49,8 @@ NUM_WARPS = [2, 4] if is_nvidia_hopper else [2, 4, 8]
+         for num_warps in NUM_WARPS
+         for num_stages in [2, 3, 4]
+     ],
+-    key=["H", "K", "V", "BT"],
++    prune_configs_by={"early_config_prune": _prune_configs},
++    key=["H", "K", "V", "BT", "OUTPUT_STRIDE"],
+ )
+ @triton.jit(do_not_specialize=["T"])
+ def chunk_fwd_kernel_o(
+@@ -55,14 +69,16 @@ def chunk_fwd_kernel_o(
+     K: tl.constexpr,
+     V: tl.constexpr,
+     BT: tl.constexpr,
++    BQ: tl.constexpr,
+     BK: tl.constexpr,
+     BV: tl.constexpr,
++    OUTPUT_STRIDE: tl.constexpr,
+     USE_G: tl.constexpr,
+     IS_VARLEN: tl.constexpr,
+ ):
+     i_v, i_t, i_bh = (
+-        tl.program_id(0),
+-        tl.program_id(1).to(tl.int64),
++        tl.program_id(1 if OUTPUT_STRIDE > 1 else 0),
++        tl.program_id(0 if OUTPUT_STRIDE > 1 else 1).to(tl.int64),
+         tl.program_id(2).to(tl.int64),
+     )
+     i_b, i_h = i_bh // H, i_bh % H
+@@ -85,54 +101,65 @@ def chunk_fwd_kernel_o(
+         bos, eos = i_b * T, i_b * T + T
+ 
+     # offset calculation
+-    q += (bos * Hg + i_h // (H // Hg)) * K
++    q += ((bos // OUTPUT_STRIDE) * Hg + i_h // (H // Hg)) * K
+     k += (bos * Hg + i_h // (H // Hg)) * K
+     v += (bos * H + i_h) * V
+-    o += (bos * H + i_h) * V
++    o += ((bos // OUTPUT_STRIDE) * H + i_h) * V
+     h += (i_tg * H + i_h).to(tl.int64) * V * K
+ 
+-    b_o = tl.zeros([BT, BV], dtype=tl.float32)
+-    b_A = tl.zeros([BT, BT], dtype=tl.float32)
++    b_o = tl.zeros([BQ, BV], dtype=tl.float32)
++    b_A = tl.zeros([BQ, BT], dtype=tl.float32)
+ 
+     o_t = i_t * BT + tl.arange(0, BT)
+     m_t = o_t < T
++    if OUTPUT_STRIDE > 1:
++        # A chunk may start midway through the first query's group of steps.
++        o_q = i_t * BT // OUTPUT_STRIDE + tl.arange(0, BQ)
++        o_qt = (o_q + 1) * OUTPUT_STRIDE - 1
++        m_q = o_qt < tl.minimum(T, (i_t + 1) * BT)
++    else:
++        o_q, o_qt, m_q = o_t, o_t, m_t
+     o_v = i_v * BV + tl.arange(0, BV)
+     for i_k in range(tl.cdiv(K, BK)):
+         o_k = i_k * BK + tl.arange(0, BK)
+         m_k = o_k < K
+-        p_q = q + o_t[:, None] * (Hg * K) + o_k[None, :]
++        p_q = q + o_q[:, None] * (Hg * K) + o_k[None, :]
+         p_k = k + o_k[:, None] + o_t[None, :] * (Hg * K)
+         p_h = h + o_v[:, None] * K + o_k[None, :]
+-        # [BT, BK]
+-        b_q = tl.load(p_q, mask=m_t[:, None] & m_k[None, :], other=0.0)
++        # [BQ, BK]
++        b_q = tl.load(p_q, mask=m_q[:, None] & m_k[None, :], other=0.0)
+         # [BK, BT]
+         b_k = tl.load(p_k, mask=m_k[:, None] & m_t[None, :], other=0.0)
+         # [BV, BK]
+         b_h = tl.load(p_h, mask=(o_v[:, None] < V) & m_k[None, :], other=0.0)
+ 
+-        # [BT, BK] @ [BK, BV] -> [BT, BV]
++        # [BQ, BK] @ [BK, BV] -> [BQ, BV]
+         b_o += tl.dot(b_q, tl.trans(b_h))
+-        # [BT, BK] @ [BK, BT] -> [BT, BT]
++        # [BQ, BK] @ [BK, BT] -> [BQ, BT]
+         b_A += tl.dot(b_q, b_k)
+ 
+     if USE_G:
+         g += bos * H + i_h
+         p_g = g + o_t * H
+         b_g = tl.load(p_g, mask=m_t, other=0.0)
+-        b_o = b_o * exp(b_g)[:, None]
+-        b_A = b_A * exp(b_g[:, None] - b_g[None, :])
+-
+-    m_A = (o_t[:, None] >= o_t[None, :]) & (m_t[:, None] & m_t)
++        if OUTPUT_STRIDE > 1:
++            b_gq = tl.load(g + o_qt * H, mask=m_q, other=0.0)
++        else:
++            b_gq = b_g
++        b_o = b_o * exp(b_gq)[:, None]
++        b_A = b_A * exp(b_gq[:, None] - b_g[None, :])
++
++    m_A = (o_qt[:, None] >= o_t[None, :]) & (m_q[:, None] & m_t)
+     b_A = tl.where(m_A, b_A, 0)
+ 
+     p_v = v + o_t[:, None] * (H * V) + o_v[None, :]
+-    p_o = o + o_t[:, None] * (H * V) + o_v[None, :]
++    p_o = o + o_q[:, None] * (H * V) + o_v[None, :]
+     b_v = tl.load(p_v, mask=m_t[:, None] & (o_v < V)[None, :], other=0.0)
+ 
+     # to fix mma -> mma layout conversion
+     # already solved by triton v3.2 or higher
+     b_o = b_o * scale + tl.dot(b_A.to(b_v.dtype), b_v) * scale
+-    tl.store(p_o, b_o.to(p_o.dtype.element_ty), mask=m_t[:, None] & (o_v < V)[None, :])
++    tl.store(p_o, b_o.to(p_o.dtype.element_ty), mask=m_q[:, None] & (o_v < V)[None, :])
+ 
+ 
+ def chunk_fwd_o(
+@@ -146,10 +173,16 @@ def chunk_fwd_o(
+     chunk_indices: torch.Tensor | None = None,
+     chunk_size: int = FLA_CHUNK_SIZE,
+     core_attn_out: torch.Tensor | None = None,
++    output_stride: int = 1,
+ ) -> torch.Tensor:
+-    B, T, Hg, K, V = *q.shape, v.shape[-1]
+-    H = v.shape[-2]
++    B, TQ, Hg, K = q.shape
++    _, T, H, V = v.shape
+     BT = chunk_size
++    BQ = (
++        BT
++        if output_stride == 1
++        else max(16, triton.next_power_of_2(triton.cdiv(BT, output_stride)))
++    )
+     if chunk_indices is None and cu_seqlens is not None:
+         chunk_indices = prepare_chunk_indices(cu_seqlens, BT)
+     NT = triton.cdiv(T, BT) if cu_seqlens is None else len(chunk_indices)
+@@ -157,15 +190,19 @@ def chunk_fwd_o(
+         scale = k.shape[-1] ** -0.5
+ 
+     if core_attn_out is not None:
+-        assert core_attn_out.numel() >= v.numel(), (
+-            f"core_attn_out too small: {core_attn_out.numel()} < {v.numel()}"
++        numel = B * TQ * H * V
++        assert core_attn_out.numel() >= numel, (
++            f"core_attn_out too small: {core_attn_out.numel()} < {numel}"
+         )
+-        o = core_attn_out[: v.numel()].view(*v.shape)
++        o = core_attn_out[:numel].view(B, TQ, H, V)
++    elif output_stride > 1:
++        o = v.new_empty(B, TQ, H, V)
+     else:
+         o = torch.empty_like(v)
+ 
+     def grid(meta):
+-        return (triton.cdiv(V, meta["BV"]), NT, B * H)
++        NV = triton.cdiv(V, meta["BV"])
++        return (NT, NV, B * H) if output_stride > 1 else (NV, NT, B * H)
+ 
+     chunk_fwd_kernel_o[grid](
+         q,
+@@ -183,5 +220,7 @@ def chunk_fwd_o(
+         K=K,
+         V=V,
+         BT=BT,
++        BQ=BQ,
++        OUTPUT_STRIDE=output_stride,
+     )
+     return o
+diff --git a/vllm/third_party/flash_linear_attention/ops/index.py b/vllm/third_party/flash_linear_attention/ops/index.py
+index 880be77..0d884ea 100644
+--- a/vllm/third_party/flash_linear_attention/ops/index.py
++++ b/vllm/third_party/flash_linear_attention/ops/index.py
+@@ -9,9 +9,9 @@
+ # ruff: noqa: E501
+ import torch
+ 
++from vllm.triton_utils import triton
+ from vllm.utils.gpu_sync_debug import gpu_sync_allowed
+ from vllm.utils.torch_utils import async_tensor_h2d
+-from vllm.triton_utils import triton
+ 
+ from .utils import tensor_cache
+ 
+@@ -26,11 +26,18 @@ def prepare_chunk_indices(cu_seqlens: torch.Tensor, chunk_size: int) -> torch.Te
+     # This will be fixed by https://github.com/vllm-project/vllm/pull/51540.
+     with gpu_sync_allowed():
+         chunk_counts = triton.cdiv(prepare_lens(cu_seqlens), chunk_size).tolist()
+-    indices = torch.cat([torch.arange(n) for n in chunk_counts])
+-    chunk_indices = torch.stack([indices.eq(0).cumsum(0) - 1, indices], 1)
+-    return async_tensor_h2d(
+-        chunk_indices, device=cu_seqlens.device, dtype=cu_seqlens.dtype
+-    )
++    chunk_indices = torch.tensor(
++        [
++            (seq, chunk)
++            for seq, count in enumerate(chunk_counts)
++            for chunk in range(count)
++        ],
++        dtype=cu_seqlens.dtype,
++        device="cpu",
++    ).reshape(-1, 2)
++    if cu_seqlens.device.type == "cpu":
++        return chunk_indices
++    return async_tensor_h2d(chunk_indices, device=cu_seqlens.device)
+ 
+ 
+ @tensor_cache
+diff --git a/vllm/third_party/flash_linear_attention/ops/layernorm_guard.py b/vllm/third_party/flash_linear_attention/ops/layernorm_guard.py
+index 253c8a7..2505f23 100644
+--- a/vllm/third_party/flash_linear_attention/ops/layernorm_guard.py
++++ b/vllm/third_party/flash_linear_attention/ops/layernorm_guard.py
+@@ -288,6 +288,7 @@ class LayerNormFwdKernel(VllmJitKernel["LayerNormFwdKernel.CompileKey"]):
+         norm_before_gate: bool,
+         is_rms_norm: bool,
+         activation: str,
++        stride_z_row: int | None = None,
+     ) -> list[CompileKey]:
+         if max_num_tokens < 1 or rows_per_token < 1 or groups_per_row < 1:
+             return []
+@@ -327,7 +328,7 @@ class LayerNormFwdKernel(VllmJitKernel["LayerNormFwdKernel.CompileKey"]):
+                 rstd_aligned=True,
+                 stride_x_row=group_size * groups_per_row,
+                 stride_y_row=group_size * groups_per_row,
+-                stride_z_row=group_size * groups_per_row,
++                stride_z_row=stride_z_row or group_size * groups_per_row,
+                 stride_w_group=0 if groups_per_row > 1 else group_size,
+                 M=M,
+                 N=group_size,
+@@ -574,8 +575,7 @@ def layernorm_fn(
+     )
+ 
+ 
+-@input_guard
+-def rmsnorm_fn(
++def _rmsnorm_fn(
+     x,
+     weight,
+     bias,
+@@ -590,6 +590,9 @@ def rmsnorm_fn(
+     )
+ 
+ 
++rmsnorm_fn = input_guard(_rmsnorm_fn)
++
++
+ class RMSNormGated(nn.Module):
+     def __init__(
+         self,
+@@ -619,7 +622,15 @@ class RMSNormGated(nn.Module):
+ 
+     def forward(self, x, z=None):
+         """If z is not None, we do norm(x) * silu(z) if norm_before_gate, else norm(x * silu(z))"""
+-        return rmsnorm_fn(
++        norm = rmsnorm_fn
++        if (
++            envs.VLLM_ML5_GDP_PREFILL_ZERO_COPY
++            and z is not None
++            and z.ndim == 2
++            and z.stride(-1) == 1
++        ):
++            norm = _rmsnorm_fn
++        return norm(
+             x,
+             self.weight,
+             self.bias,
+diff --git a/vllm/third_party/flash_linear_attention/ops/solve_tril.py b/vllm/third_party/flash_linear_attention/ops/solve_tril.py
+index b0dbaf7..aec0689 100644
+--- a/vllm/third_party/flash_linear_attention/ops/solve_tril.py
++++ b/vllm/third_party/flash_linear_attention/ops/solve_tril.py
+@@ -12,6 +12,7 @@ import os
+ 
+ import torch
+ 
++from vllm import envs
+ from vllm.triton_utils import tl, triton
+ 
+ from .index import prepare_chunk_indices
+@@ -221,7 +222,7 @@ def merge_16x16_to_32x32_inverse_kernel(
+         for num_warps in [2, 4, 8]
+         for num_stages in [2, 3, 4, 5]
+     ],
+-    key=["H", "BT", "IS_VARLEN"],
++    key=["H", "BT", "IS_VARLEN", "ZERO_UPPER"],
+ )
+ @triton.jit(do_not_specialize=["T"])
+ def merge_16x16_to_64x64_inverse_kernel(
+@@ -235,6 +236,7 @@ def merge_16x16_to_64x64_inverse_kernel(
+     USE_TMA: tl.constexpr,
+     IS_VARLEN: tl.constexpr,
+     DOT_PRECISION: tl.constexpr,
++    ZERO_UPPER: tl.constexpr,
+ ):
+     i_t, i_bh = tl.program_id(0), tl.program_id(1)
+     i_b, i_h = i_bh // H, i_bh % H
+@@ -458,6 +460,18 @@ def merge_16x16_to_64x64_inverse_kernel(
+             [i_t * BT + 48, 32], b_Ai_43.to(desc_o.dtype, fp_downcast_rounding="rtne")
+         )
+ 
++    if ZERO_UPPER:
++        zeros = tl.full((16, 16), 0, Ai.dtype.element_ty)
++        for row in tl.static_range(3):
++            for col in tl.static_range(row + 1, 4):
++                if USE_TMA:
++                    desc_o.store([i_t * BT + row * 16, col * 16], zeros)
++                else:
++                    rows = o_t[:, None] + row * 16
++                    tl.store(
++                        Ai + rows * (H * BT) + col * 16 + o_i[None, :], zeros, rows < T
++                    )
++
+ 
+ @input_guard
+ def solve_tril(
+@@ -492,7 +506,9 @@ def solve_tril(
+         chunk_indices = prepare_chunk_indices(cu_seqlens, BT)
+     NT = len(chunk_indices) if cu_seqlens is not None else triton.cdiv(T, BT)
+ 
+-    Ai = torch.zeros_like(A, dtype=output_dtype)
++    zero_upper = BT == 64 and envs.VLLM_ML5_GDP_PREFILL_ZERO_COPY
++    alloc = torch.empty_like if zero_upper else torch.zeros_like
++    Ai = alloc(A, dtype=output_dtype)
+     if BT == 16:
+         merge_fn = solve_tril_16x16_kernel
+     elif BT == 32:
+@@ -510,5 +526,6 @@ def solve_tril(
+         BT=BT,
+         USE_TMA=is_tma_supported,
+         DOT_PRECISION=FLA_TRIL_PRECISION,
++        **({"ZERO_UPPER": zero_upper} if BT == 64 else {}),
+     )
+     return Ai
+diff --git a/vllm/v1/attention/backends/gdn_attn.py b/vllm/v1/attention/backends/gdn_attn.py
+index 9dc9ea9..9ac688a 100644
+--- a/vllm/v1/attention/backends/gdn_attn.py
++++ b/vllm/v1/attention/backends/gdn_attn.py
+@@ -199,6 +199,7 @@ class GDNAttentionMetadata:
+     chunk_offsets: torch.Tensor | None = None
+     # Chunk-kernel inputs for prefill
+     prefill_query_start_loc: torch.Tensor | None = None
++    prefill_query_start_loc_cpu: torch.Tensor | None = None
+     prefill_state_indices: torch.Tensor | None = None
+     prefill_has_initial_state: torch.Tensor | None = None
+     aiter_prefill_metadata: object | None = None
+@@ -636,6 +637,7 @@ class GDNAttentionMetadataBuilder(AttentionMetadataBuilder[GDNAttentionMetadata]
+         chunk_indices: torch.Tensor | None = None
+         chunk_offsets: torch.Tensor | None = None
+         prefill_query_start_loc: torch.Tensor | None = None
++        prefill_query_start_loc_cpu: torch.Tensor | None = None
+         prefill_state_indices: torch.Tensor | None = None
+         prefill_has_initial_state: torch.Tensor | None = None
+         aiter_prefill_metadata: object | None = None
+@@ -866,6 +868,7 @@ class GDNAttentionMetadataBuilder(AttentionMetadataBuilder[GDNAttentionMetadata]
+             chunk_indices=chunk_indices,
+             chunk_offsets=chunk_offsets,
+             prefill_query_start_loc=prefill_query_start_loc,
++            prefill_query_start_loc_cpu=prefill_query_start_loc_cpu,
+             prefill_state_indices=prefill_state_indices,
+             prefill_has_initial_state=prefill_has_initial_state,
+             aiter_prefill_metadata=aiter_prefill_metadata,

@@ -1,0 +1,59 @@
+
+== schalter
+basis         n=3 | ms 24.67 (24.57–24.83) | c1 67.6 (67.4–67.7) | c8 219.1 (218.3–219.6) | kurz 0.101 (0.101–0.102) | 8k 2.06 (2.03–2.10) | 30k 7.32 (7.31–7.34) | 100k 25.57 (25.49–25.65) | 400k 130.91 (130.91–130.91) | Code warm 18/18 | GSM [49, 48, 49]
+ohneparser    n=3 | ms 24.68 (24.62–24.78) | c1 65.4 (64.6–66.7) | c8 214.7 (213.8–215.8) | kurz 0.288 (0.287–0.290) | 8k 2.30 (2.27–2.35) | 30k 7.57 (7.52–7.66) | 100k 26.00 (25.82–26.33) | 400k 133.72 (133.72–133.72) | Code warm 18/18 | GSM [48, 48, 48]
+grossseiten   n=2 | ms 24.55 (24.51–24.58) | c1 67.1 (67.0–67.1) | c8 218.3 (217.2–219.4) | kurz 0.099 (0.098–0.100) | 8k 2.05 (2.04–2.07) | 30k 7.48 (7.33–7.77) | 100k 25.60 (25.55–25.67) | 400k 131.74 (131.74–131.74) | Code warm 18/18 | GSM [48, 49, 49]
+stapel4k      n=3 | ms 24.59 (24.51–24.66) | c1 67.0 (66.3–67.6) | c8 218.8 (218.5–219.1) | kurz 0.102 (0.102–0.103) | 8k 2.20 (2.16–2.23) | 30k 7.81 (7.71–7.98) | 100k 27.01 (26.91–27.14) | 400k 136.79 (136.79–136.79) | Code warm 18/18 | GSM [49, 48, 49]
+stapel16k     n=3 | ms 24.65 (24.64–24.66) | c1 66.1 (64.8–67.0) | c8 218.2 (217.4–219.0) | kurz 0.100 (0.099–0.102) | 8k 2.05 (2.05–2.05) | 30k 7.24 (7.19–7.32) | 100k 24.98 (24.95–25.04) | 400k 130.64 (130.64–130.64) | Code warm 18/18 | GSM [48, 48, 49]
+einlesen      n=3 | ms 24.64 (24.63–24.66) | c1 65.9 (64.9–66.9) | c8 219.6 (218.7–220.9) | kurz 0.117 (0.099–0.151) | 8k 1.91 (1.85–2.00) | 30k 6.92 (6.61–7.49) | 100k 23.61 (23.19–24.42) | 400k 127.22 (127.22–127.22) | Code warm 18/18 | GSM [49, 49, 49]
+einlesenvoll  n=3 | ms 24.59 (24.57–24.63) | c1 66.6 (65.5–67.7) | c8 219.6 (219.3–220.0) | kurz 0.098 (0.097–0.101) | 8k 1.83 (1.75–1.98) | 30k 6.85 (6.62–7.30) | 100k 23.22 (23.16–23.27) | 400k 124.75 (124.75–124.75) | Code warm 18/18 | GSM [48, 48, 49]
+aktivierung   n=3 | ms 24.68 (24.59–24.79) | c1 66.9 (66.7–67.2) | c8 219.0 (217.8–220.8) | kurz 0.100 (0.099–0.100) | 8k 2.14 (2.05–2.24) | 30k 7.37 (7.32–7.47) | 100k 25.58 (25.52–25.61) | 400k 130.95 (130.95–130.95) | Code warm 18/18 | GSM [48, 48, 48]
+lastwahl      n=3 | ms 24.54 (24.53–24.54) | c1 66.8 (66.5–67.3) | c8 233.4 (232.4–235.2) | kurz 0.100 (0.099–0.102) | 8k 2.07 (2.04–2.14) | 30k 7.50 (7.34–7.78) | 100k 25.63 (25.55–25.66) | 400k 131.61 (131.61–131.61) | Code warm 18/18 | GSM [49, 49, 48]
+
+== sicher
+basis         n=2 | ms 24.55 (24.51–24.58) | c1 66.2 (65.8–66.7) | c8 218.0 (217.8–218.3) | kurz 0.101 (0.100–0.101) | 8k 2.12 (2.06–2.18) | 30k 7.35 (7.34–7.36) | 100k 25.70 (25.67–25.73) | 400k 134.05 (131.40–136.70) | Code warm 12/12 | GSM [49, 48]
+      Aufgaben richtig 117 / 120 Schleifen 2 abgeschnitten 2 Tokens 1248 je Start richtig [58, 59]
+      Schreiben gegen Lesen einzeln Mittel [0.051, 0.0491] p99 [0.395, 0.377] ueber 1 [2, 1]
+      Schreiben gegen Lesen zu_acht Mittel [0.0582, 0.056] p99 [0.416, 0.428] ueber 1 [12, 11]
+beide         n=2 | ms 22.37 (22.37–22.37) | c1 73.6 (73.5–73.6) | c8 221.5 (221.1–221.9) | kurz 0.099 (0.098–0.100) | 8k 2.06 (2.05–2.07) | 30k 7.26 (7.25–7.28) | 100k 25.11 (25.10–25.12) | 400k 127.96 (125.89–130.04) | Code warm 12/12 | GSM [49, 48]
+      Aufgaben richtig 119 / 120 Schleifen 2 abgeschnitten 0 Tokens 1014 je Start richtig [59, 60]
+      Schreiben gegen Lesen einzeln Mittel [0.0606, 0.0524] p99 [0.458, 0.423] ueber 1 [4, 2]
+      Schreiben gegen Lesen zu_acht Mittel [0.061, 0.0597] p99 [0.464, 0.417] ueber 1 [20, 16]
+
+== deltakern
+basis         n=6 | ms 24.51 (24.42–24.70) | c1 67.4 (66.5–68.3) | c8 219.2 (218.6–220.1) | GSM [48, 49, 48, 48, 48, 48]
+deltakern     n=6 | ms 23.42 (23.36–23.51) | c1 70.7 (69.8–71.6) | c8 225.5 (222.7–227.0) | GSM [49, 48, 49, 48, 48, 48]
+
+== guete
+basis         n=2 | ms 24.55 (24.50–24.60) | c1 66.9 (66.9–67.0) | c8 218.8 (218.6–219.1) | GSM [48, 48]
+      Aufgaben richtig 234 / 240 Schleifen 2 abgeschnitten 1 Tokens 1074 je Start richtig [117, 117]
+gruppe16      n=2 | ms 25.93 (25.90–25.95) | c1 63.0 (63.0–63.1) | c8 213.5 (213.1–213.9) | GSM [49, 48]
+      Aufgaben richtig 236 / 240 Schleifen 1 abgeschnitten 2 Tokens 1090 je Start richtig [119, 117]
+original      n=2 | ms 75.63 (75.22–76.03) | c1 22.5 (22.2–22.8) | c8 120.6 (120.4–120.8) | GSM [49, 49]
+      Aufgaben richtig 238 / 240 Schleifen 1 abgeschnitten 0 Tokens 950 je Start richtig [118, 120]
+
+== temperatur
+high {'temperature': 1.0} richtig 117 / 120 Schleifen 2 abgeschnitten 0 Tokens 1024 Fehler 0
+high {'temperature': 1.0, 'min_p': 0.02} richtig 114 / 120 Schleifen 9 abgeschnitten 5 Tokens 1643 Fehler 0
+high {'temperature': 0.7} richtig 112 / 120 Schleifen 14 abgeschnitten 7 Tokens 1914 Fehler 0
+high {'temperature': 0.7, 'min_p': 0.02} richtig 109 / 120 Schleifen 10 abgeschnitten 10 Tokens 2182 Fehler 0
+high {'temperature': 1.0, 'top_p': 0.95} richtig 115 / 120 Schleifen 8 abgeschnitten 3 Tokens 1357 Fehler 0
+max {'temperature': 1.0} richtig 59 / 60 Schleifen 1 abgeschnitten 1 Tokens 1915 Fehler 0
+max {'temperature': 1.0, 'min_p': 0.02} richtig 54 / 60 Schleifen 6 abgeschnitten 6 Tokens 3029 Fehler 0
+max {'temperature': 0.7} richtig 51 / 60 Schleifen 10 abgeschnitten 9 Tokens 3639 Fehler 0
+max {'temperature': 0.7, 'min_p': 0.02} richtig 48 / 60 Schleifen 11 abgeschnitten 12 Tokens 4435 Fehler 0
+max {'temperature': 1.0, 'top_p': 0.95} richtig 55 / 60 Schleifen 4 abgeschnitten 5 Tokens 2820 Fehler 0
+
+== dichtlang
+kv16 Bruch: Code 8 / 10 Cache [14784] von 45062 erst s 9.4 (9.3–9.4) leer [('length', 1500), ('length', 1500)]
+   lang {'ein': 649947, 'cache': 0, 'erst': 332.9, 'kv_voll': None}
+   lang {'ein': 652958, 'cache': 649152, 'erst': 3.4, 'kv_voll': 0.0}
+   lang {'ein': 655969, 'cache': 651840, 'erst': 3.67, 'kv_voll': 0.0}
+   lang {'ein': 658980, 'cache': 655872, 'erst': 2.95, 'kv_voll': 0.0}
+   lang {'ein': 661989, 'cache': 658560, 'erst': 3.21, 'kv_voll': 0.0}
+kv16dicht Bruch: Code 10 / 10 Cache [22848] von 45062 erst s 7.0 (7.0–7.3) leer []
+   lang {'ein': 649965, 'cache': 0, 'erst': 329.32, 'kv_voll': None}
+   lang {'ein': 652976, 'cache': 649152, 'erst': 3.37, 'kv_voll': 0.0}
+   lang {'ein': 655987, 'cache': 651840, 'erst': 3.63, 'kv_voll': 0.0}
+   lang {'ein': 658998, 'cache': 655872, 'erst': 2.81, 'kv_voll': 0.0}
+   lang {'ein': 662008, 'cache': 658560, 'erst': 3.16, 'kv_voll': 0.0}

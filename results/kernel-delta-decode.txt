@@ -1,0 +1,14 @@
+Quelle /work/src-einlesen/vllm/models/mistral/mistral_large5/nvidia/gdp.py
+1 Folgen x 1 Tokens, Grenze None: bitgleich 0/24, groesste Abweichung Ausgabe 0.00e+00 Zustand 5.96e-07; mit Startkosten 126 -> 28 us
+1 Folgen x 1 Tokens, Grenze -8.0: bitgleich 0/24, groesste Abweichung Ausgabe 2.38e-07 Zustand 5.07e-07; mit Startkosten 133 -> 28 us
+1 Folgen x 3 Tokens, Grenze None: bitgleich 0/24, groesste Abweichung Ausgabe 1.19e-07 Zustand 7.15e-07; mit Startkosten 142 -> 36 us
+1 Folgen x 3 Tokens, Grenze -8.0: bitgleich 0/24, groesste Abweichung Ausgabe 9.54e-07 Zustand 7.15e-07; mit Startkosten 151 -> 35 us
+2 Folgen x 3 Tokens, Grenze None: bitgleich 0/24, groesste Abweichung Ausgabe 1.53e-05 Zustand 5.96e-07; mit Startkosten 152 -> 42 us
+2 Folgen x 3 Tokens, Grenze -8.0: bitgleich 0/24, groesste Abweichung Ausgabe 1.22e-04 Zustand 7.15e-07; mit Startkosten 153 -> 42 us
+8 Folgen x 3 Tokens, Grenze None: bitgleich 0/24, groesste Abweichung Ausgabe 4.88e-04 Zustand 7.15e-07; mit Startkosten 263 -> 134 us
+8 Folgen x 3 Tokens, Grenze -8.0: bitgleich 0/24, groesste Abweichung Ausgabe 1.22e-04 Zustand 5.96e-07; mit Startkosten 263 -> 132 us
+8 Folgen x 1 Tokens, Grenze None: bitgleich 0/24, groesste Abweichung Ausgabe 1.53e-05 Zustand 7.15e-07; mit Startkosten 175 -> 49 us
+8 Folgen x 1 Tokens, Grenze -8.0: bitgleich 0/24, groesste Abweichung Ausgabe 1.22e-04 Zustand 5.36e-07; mit Startkosten 179 -> 49 us
+16 Folgen x 3 Tokens, Grenze None: bitgleich 0/24, groesste Abweichung Ausgabe 4.88e-04 Zustand 7.15e-07; mit Startkosten 404 -> 253 us
+16 Folgen x 3 Tokens, Grenze -8.0: bitgleich 0/24, groesste Abweichung Ausgabe 4.88e-04 Zustand 7.15e-07; mit Startkosten 406 -> 253 us
+NICHT BITGLEICH

@@ -1,0 +1,125 @@
+== Teil 1: bitgleich?
+       64 Zeilen, 98.000, Rundung 0, Abschnitte selbst, Abfragen zu 4 Koepfen: Tabelle bitgleich
+       64 Zeilen, 98.000, Rundung 0, Abschnitte selbst, Abfragen zu 16 Koepfen: Tabelle bitgleich
+       64 Zeilen, 98.000, Rundung 1, Abschnitte selbst, Abfragen zu 4 Koepfen: 596203 von 6269984 Werten anders, hoechstens 32768 letzte Stellen
+       64 Zeilen, 98.000, Rundung 1, Abschnitte selbst, Abfragen zu 16 Koepfen: 596203 von 6269984 Werten anders, hoechstens 32768 letzte Stellen
+       64 Zeilen, 98.000, Rundung 2, Abschnitte selbst, Abfragen zu 4 Koepfen: 441622 von 6269984 Werten anders, hoechstens 68652 letzte Stellen
+       64 Zeilen, 98.000, Rundung 2, Abschnitte selbst, Abfragen zu 16 Koepfen: 441622 von 6269984 Werten anders, hoechstens 68652 letzte Stellen
+Rundung wie heute: 0
+ok     eine Zeile, Rundung 0, Abschnitte selbst, Abfragen zu 4 Koepfen: Tabelle bitgleich
+ok     eine Zeile, Rundung 0, Abschnitte selbst, Abfragen zu 16 Koepfen: Tabelle bitgleich
+ok     eine Zeile, Rundung 0, Abschnitte 1, Abfragen zu 4 Koepfen: Tabelle bitgleich
+ok     eine Zeile, Rundung 0, Abschnitte 7, Abfragen zu 4 Koepfen: Tabelle bitgleich
+ok     eine Zeile: Hoechstwerte richtig, 0 von 1 Zeilen mit schiefen Gruppen
+ok     eine Zeile: Trefferwerte wie heute
+ok     eine Zeile: Fassung B, Trefferwerte wie heute, 0 von 1 Zeilen nachgerechnet
+ok     eine Zeile: Fassung B, Schwelle zu hoch, Trefferwerte wie heute, 1 von 1 Zeilen nachgerechnet
+ok     eine Zeile: Fassung B, Schwelle zu tief, Trefferwerte wie heute, 1 von 1 Zeilen nachgerechnet
+ok     65 Zeilen, ungerade Laenge, Rundung 0, Abschnitte selbst, Abfragen zu 4 Koepfen: Tabelle bitgleich
+ok     65 Zeilen, ungerade Laenge, Rundung 0, Abschnitte selbst, Abfragen zu 16 Koepfen: Tabelle bitgleich
+ok     65 Zeilen, ungerade Laenge, Rundung 0, Abschnitte 1, Abfragen zu 4 Koepfen: Tabelle bitgleich
+ok     65 Zeilen, ungerade Laenge, Rundung 0, Abschnitte 7, Abfragen zu 4 Koepfen: Tabelle bitgleich
+ok     65 Zeilen, ungerade Laenge: Hoechstwerte richtig, 0 von 65 Zeilen mit schiefen Gruppen
+ok     65 Zeilen, ungerade Laenge: Trefferwerte wie heute
+ok     65 Zeilen, ungerade Laenge: Fassung B, Trefferwerte wie heute, 2 von 65 Zeilen nachgerechnet
+ok     65 Zeilen, ungerade Laenge: Fassung B, Schwelle zu hoch, Trefferwerte wie heute, 64 von 65 Zeilen nachgerechnet
+ok     65 Zeilen, ungerade Laenge: Fassung B, Schwelle zu tief, Trefferwerte wie heute, 65 von 65 Zeilen nachgerechnet
+ok     130 Zeilen, 70.001, Rundung 0, Abschnitte selbst, Abfragen zu 4 Koepfen: Tabelle bitgleich
+ok     130 Zeilen, 70.001, Rundung 0, Abschnitte selbst, Abfragen zu 16 Koepfen: Tabelle bitgleich
+ok     130 Zeilen, 70.001, Rundung 0, Abschnitte 1, Abfragen zu 4 Koepfen: Tabelle bitgleich
+ok     130 Zeilen, 70.001, Rundung 0, Abschnitte 7, Abfragen zu 4 Koepfen: Tabelle bitgleich
+ok     130 Zeilen, 70.001: Hoechstwerte richtig, 0 von 130 Zeilen mit schiefen Gruppen
+ok     130 Zeilen, 70.001: Trefferwerte wie heute
+ok     130 Zeilen, 70.001: Fassung B, Trefferwerte wie heute, 2 von 130 Zeilen nachgerechnet
+ok     130 Zeilen, 70.001: Fassung B, Schwelle zu hoch, Trefferwerte wie heute, 129 von 130 Zeilen nachgerechnet
+ok     130 Zeilen, 70.001: Fassung B, Schwelle zu tief, Trefferwerte wie heute, 130 von 130 Zeilen nachgerechnet
+ok     wenige Schluessel, Rundung 0, Abschnitte selbst, Abfragen zu 4 Koepfen: Tabelle bitgleich
+ok     wenige Schluessel, Rundung 0, Abschnitte selbst, Abfragen zu 16 Koepfen: Tabelle bitgleich
+ok     wenige Schluessel, Rundung 0, Abschnitte 1, Abfragen zu 4 Koepfen: Tabelle bitgleich
+ok     wenige Schluessel, Rundung 0, Abschnitte 7, Abfragen zu 4 Koepfen: Tabelle bitgleich
+ok     wenige Schluessel: Hoechstwerte richtig, 0 von 70 Zeilen mit schiefen Gruppen
+ok     wenige Schluessel: Trefferwerte wie heute
+ok     wenige Schluessel: Fassung B, Trefferwerte wie heute, 0 von 70 Zeilen nachgerechnet
+ok     wenige Schluessel: Fassung B, Schwelle zu hoch, Trefferwerte wie heute, 68 von 70 Zeilen nachgerechnet
+ok     wenige Schluessel: Fassung B, Schwelle zu tief, Trefferwerte wie heute, 0 von 70 Zeilen nachgerechnet
+ok     327 Zeilen, 410.000, Rundung 0, Abschnitte selbst, Abfragen zu 4 Koepfen: Tabelle bitgleich
+ok     327 Zeilen, 410.000, Rundung 0, Abschnitte selbst, Abfragen zu 16 Koepfen: Tabelle bitgleich
+ok     327 Zeilen, 410.000, Rundung 0, Abschnitte 1, Abfragen zu 4 Koepfen: Tabelle bitgleich
+ok     327 Zeilen, 410.000, Rundung 0, Abschnitte 7, Abfragen zu 4 Koepfen: Tabelle bitgleich
+ok     327 Zeilen, 410.000: Hoechstwerte richtig, 0 von 327 Zeilen mit schiefen Gruppen
+ok     327 Zeilen, 410.000: Trefferwerte wie heute
+ok     327 Zeilen, 410.000: Fassung B, Trefferwerte wie heute, 3 von 327 Zeilen nachgerechnet
+ok     157 Zeilen, 850.000, Rundung 0, Abschnitte selbst, Abfragen zu 4 Koepfen: Tabelle bitgleich
+ok     157 Zeilen, 850.000, Rundung 0, Abschnitte selbst, Abfragen zu 16 Koepfen: Tabelle bitgleich
+ok     157 Zeilen, 850.000, Rundung 0, Abschnitte 1, Abfragen zu 4 Koepfen: Tabelle bitgleich
+ok     157 Zeilen, 850.000, Rundung 0, Abschnitte 7, Abfragen zu 4 Koepfen: Tabelle bitgleich
+ok     157 Zeilen, 850.000: Hoechstwerte richtig, 0 von 157 Zeilen mit schiefen Gruppen
+ok     157 Zeilen, 850.000: Trefferwerte wie heute
+ok     157 Zeilen, 850.000: Fassung B, Trefferwerte wie heute, 3 von 157 Zeilen nachgerechnet
+ok     vier Anfragen im Stapel, Rundung 0, Abschnitte selbst, Abfragen zu 4 Koepfen: Tabelle bitgleich
+ok     vier Anfragen im Stapel, Rundung 0, Abschnitte selbst, Abfragen zu 16 Koepfen: Tabelle bitgleich
+ok     vier Anfragen im Stapel, Rundung 0, Abschnitte 1, Abfragen zu 4 Koepfen: Tabelle bitgleich
+ok     vier Anfragen im Stapel, Rundung 0, Abschnitte 5, Abfragen zu 4 Koepfen: Tabelle bitgleich
+ok     vier Anfragen im Stapel: Hoechstwerte richtig, 76 von 195 Zeilen mit schiefen Gruppen
+ok     vier Anfragen im Stapel: Trefferwerte wie heute
+ok     vier Anfragen im Stapel: Fassung B, Trefferwerte wie heute, 5 von 195 Zeilen nachgerechnet
+ok     vier Anfragen im Stapel: Fassung B, Schwelle zu hoch, Trefferwerte wie heute, 194 von 195 Zeilen nachgerechnet
+ok     vier Anfragen im Stapel: Fassung B, Schwelle zu tief, Trefferwerte wie heute, 165 von 195 Zeilen nachgerechnet
+== Teil 2: Zeiten (Median von 12, ms). Bezug: DeepGEMM mit 16 Koepfen und heutige Auswahl
+  98000 Schluessel, 1344 Zeilen: heute Bewerten 3.824 (32 Koepfe 6.017), Auswahl 4.482, zusammen 8.306
+        nur Rechnen und Hoechstwerte, ohne Tabelle: 2.362 | 29 Bio. Mult./s
+        4 Koepfe, 21 x 1 Bloecke, mit  Hoechstwerte: Bewerten 5.312, Auswahl 1.527, zusammen 6.839 (82%) | 13 Bio. Mult./s, Tabelle 99 GB/s
+        4 Koepfe, 21 x 1 Bloecke, ohne Hoechstwerte: Bewerten 3.548, Auswahl 4.532, zusammen 8.080 (97%) | 19 Bio. Mult./s, Tabelle 148 GB/s
+        4 Koepfe, 21 x 2 Bloecke, mit  Hoechstwerte: Bewerten 3.082, Auswahl 1.635, zusammen 4.717 (57%) | 22 Bio. Mult./s, Tabelle 171 GB/s
+        4 Koepfe, 21 x 2 Bloecke, ohne Hoechstwerte: Bewerten 27.171, Auswahl 4.491, zusammen 31.662 (381%) | 2 Bio. Mult./s, Tabelle 19 GB/s
+        4 Koepfe, 21 x 4 Bloecke, mit  Hoechstwerte: Bewerten 3.003, Auswahl 1.536, zusammen 4.538 (55%) | 22 Bio. Mult./s, Tabelle 175 GB/s
+        4 Koepfe, 21 x 4 Bloecke, ohne Hoechstwerte: Bewerten 2.962, Auswahl 4.537, zusammen 7.499 (90%) | 23 Bio. Mult./s, Tabelle 178 GB/s
+  98000 Schluessel, 1369 Zeilen: heute Bewerten 3.833 (32 Koepfe 6.845), Auswahl 4.669, zusammen 8.502
+        nur Rechnen und Hoechstwerte, ohne Tabelle: 2.360 | 29 Bio. Mult./s
+        4 Koepfe, 22 x 1 Bloecke, mit  Hoechstwerte: Bewerten 5.326, Auswahl 1.551, zusammen 6.877 (81%) | 13 Bio. Mult./s, Tabelle 101 GB/s
+        4 Koepfe, 22 x 1 Bloecke, ohne Hoechstwerte: Bewerten 3.548, Auswahl 4.559, zusammen 8.107 (95%) | 19 Bio. Mult./s, Tabelle 151 GB/s
+        4 Koepfe, 22 x 2 Bloecke, mit  Hoechstwerte: Bewerten 3.424, Auswahl 1.754, zusammen 5.178 (61%) | 20 Bio. Mult./s, Tabelle 157 GB/s
+        4 Koepfe, 22 x 2 Bloecke, ohne Hoechstwerte: Bewerten 34.106, Auswahl 4.553, zusammen 38.658 (455%) | 2 Bio. Mult./s, Tabelle 16 GB/s
+        4 Koepfe, 22 x 4 Bloecke, mit  Hoechstwerte: Bewerten 3.271, Auswahl 1.563, zusammen 4.834 (57%) | 21 Bio. Mult./s, Tabelle 164 GB/s
+        4 Koepfe, 22 x 4 Bloecke, ohne Hoechstwerte: Bewerten 3.047, Auswahl 4.564, zusammen 7.611 (90%) | 23 Bio. Mult./s, Tabelle 176 GB/s
+ 410000 Schluessel,  320 Zeilen: heute Bewerten 3.980 (32 Koepfe 7.249), Auswahl 4.811, zusammen 8.791
+        nur Rechnen und Hoechstwerte, ohne Tabelle: 2.222 | 30 Bio. Mult./s
+        4 Koepfe, 5 x 1 Bloecke, mit  Hoechstwerte: Bewerten 21.954, Auswahl 0.789, zusammen 22.743 (259%) | 3 Bio. Mult./s, Tabelle 24 GB/s
+        4 Koepfe, 5 x 1 Bloecke, ohne Hoechstwerte: Bewerten 14.757, Auswahl 4.310, zusammen 19.067 (217%) | 5 Bio. Mult./s, Tabelle 36 GB/s
+        4 Koepfe, 5 x 9 Bloecke, mit  Hoechstwerte: Bewerten 3.088, Auswahl 0.791, zusammen 3.878 (44%) | 22 Bio. Mult./s, Tabelle 170 GB/s
+        4 Koepfe, 5 x 9 Bloecke, ohne Hoechstwerte: Bewerten 2.921, Auswahl 4.359, zusammen 7.280 (83%) | 23 Bio. Mult./s, Tabelle 180 GB/s
+        4 Koepfe, 5 x 19 Bloecke, mit  Hoechstwerte: Bewerten 3.130, Auswahl 0.798, zusammen 3.928 (45%) | 21 Bio. Mult./s, Tabelle 168 GB/s
+        4 Koepfe, 5 x 19 Bloecke, ohne Hoechstwerte: Bewerten 2.916, Auswahl 4.340, zusammen 7.256 (83%) | 23 Bio. Mult./s, Tabelle 180 GB/s
+ 410000 Schluessel,  327 Zeilen: heute Bewerten 3.991 (32 Koepfe 7.400), Auswahl 4.870, zusammen 8.861
+        nur Rechnen und Hoechstwerte, ohne Tabelle: 2.499 | 27 Bio. Mult./s
+        4 Koepfe, 6 x 1 Bloecke, mit  Hoechstwerte: Bewerten 21.983, Auswahl 0.779, zusammen 22.762 (257%) | 3 Bio. Mult./s, Tabelle 24 GB/s
+        4 Koepfe, 6 x 1 Bloecke, ohne Hoechstwerte: Bewerten 14.756, Auswahl 4.327, zusammen 19.083 (215%) | 5 Bio. Mult./s, Tabelle 36 GB/s
+        4 Koepfe, 6 x 8 Bloecke, mit  Hoechstwerte: Bewerten 3.676, Auswahl 0.780, zusammen 4.456 (50%) | 19 Bio. Mult./s, Tabelle 146 GB/s
+        4 Koepfe, 6 x 8 Bloecke, ohne Hoechstwerte: Bewerten 3.367, Auswahl 4.385, zusammen 7.752 (87%) | 20 Bio. Mult./s, Tabelle 159 GB/s
+        4 Koepfe, 6 x 16 Bloecke, mit  Hoechstwerte: Bewerten 3.467, Auswahl 0.780, zusammen 4.247 (48%) | 20 Bio. Mult./s, Tabelle 155 GB/s
+        4 Koepfe, 6 x 16 Bloecke, ohne Hoechstwerte: Bewerten 3.337, Auswahl 4.376, zusammen 7.714 (87%) | 21 Bio. Mult./s, Tabelle 161 GB/s
+ 850000 Schluessel,  128 Zeilen: heute Bewerten 3.019 (32 Koepfe 7.238), Auswahl 4.760, zusammen 7.779
+        nur Rechnen und Hoechstwerte, ohne Tabelle: 1.738 | 32 Bio. Mult./s
+        4 Koepfe, 2 x 1 Bloecke, mit  Hoechstwerte: Bewerten 45.384, Auswahl 0.891, zusammen 46.276 (595%) | 1 Bio. Mult./s, Tabelle 10 GB/s
+        4 Koepfe, 2 x 1 Bloecke, ohne Hoechstwerte: Bewerten 30.577, Auswahl 3.348, zusammen 33.925 (436%) | 2 Bio. Mult./s, Tabelle 14 GB/s
+        4 Koepfe, 2 x 24 Bloecke, mit  Hoechstwerte: Bewerten 2.830, Auswahl 0.892, zusammen 3.722 (48%) | 20 Bio. Mult./s, Tabelle 154 GB/s
+        4 Koepfe, 2 x 24 Bloecke, ohne Hoechstwerte: Bewerten 2.718, Auswahl 3.448, zusammen 6.165 (79%) | 20 Bio. Mult./s, Tabelle 160 GB/s
+        4 Koepfe, 2 x 48 Bloecke, mit  Hoechstwerte: Bewerten 2.821, Auswahl 0.902, zusammen 3.723 (48%) | 20 Bio. Mult./s, Tabelle 154 GB/s
+        4 Koepfe, 2 x 48 Bloecke, ohne Hoechstwerte: Bewerten 2.713, Auswahl 3.349, zusammen 6.062 (78%) | 21 Bio. Mult./s, Tabelle 160 GB/s
+ 850000 Schluessel,  157 Zeilen: heute Bewerten 4.066 (32 Koepfe 7.464), Auswahl 5.709, zusammen 9.775
+        nur Rechnen und Hoechstwerte, ohne Tabelle: 2.601 | 26 Bio. Mult./s
+        4 Koepfe, 3 x 1 Bloecke, mit  Hoechstwerte: Bewerten 45.345, Auswahl 0.889, zusammen 46.234 (473%) | 2 Bio. Mult./s, Tabelle 12 GB/s
+        4 Koepfe, 3 x 1 Bloecke, ohne Hoechstwerte: Bewerten 30.577, Auswahl 3.866, zusammen 34.443 (352%) | 2 Bio. Mult./s, Tabelle 17 GB/s
+        4 Koepfe, 3 x 16 Bloecke, mit  Hoechstwerte: Bewerten 4.049, Auswahl 0.890, zusammen 4.939 (51%) | 17 Bio. Mult./s, Tabelle 132 GB/s
+        4 Koepfe, 3 x 16 Bloecke, ohne Hoechstwerte: Bewerten 3.936, Auswahl 3.859, zusammen 7.795 (80%) | 17 Bio. Mult./s, Tabelle 136 GB/s
+        4 Koepfe, 3 x 32 Bloecke, mit  Hoechstwerte: Bewerten 4.118, Auswahl 0.893, zusammen 5.011 (51%) | 17 Bio. Mult./s, Tabelle 130 GB/s
+        4 Koepfe, 3 x 32 Bloecke, ohne Hoechstwerte: Bewerten 3.790, Auswahl 3.862, zusammen 7.651 (78%) | 18 Bio. Mult./s, Tabelle 141 GB/s
+== Teil 3: Fassung B (Median von 8, ms je 1.000 Zeilen, daneben heute mit 16 Koepfen)
+  98000 Schluessel, 3072 Zeilen: B 7.289, heute 10.311 (71%), 3 Zeilen nachgerechnet | einzeln in ms: Stichprobe 0.149, Schwelle 0.054, Bewerten 4.754, Auswahl 1.111, Nachrechnen 0.243
+  98000 Schluessel, 8064 Zeilen: B 2.204, heute 5.797 (38%), 2 Zeilen nachgerechnet | einzeln in ms: Stichprobe 0.423, Schwelle 0.145, Bewerten 14.316, Auswahl 3.209, Nachrechnen 0.035
+ 410000 Schluessel,  320 Zeilen: B 49.850, heute 27.938 (178%), 3 Zeilen nachgerechnet | einzeln in ms: Stichprobe 0.324, Schwelle 0.018, Bewerten 14.919, Auswahl 0.070, Nachrechnen 0.659
+ 410000 Schluessel, 1024 Zeilen: B 15.871, heute 27.515 (58%), 3 Zeilen nachgerechnet | einzeln in ms: Stichprobe 0.332, Schwelle 0.121, Bewerten 14.853, Auswahl 0.321, Nachrechnen 0.655
+ 410000 Schluessel, 3072 Zeilen: B 5.840, heute 27.823 (21%), 8 Zeilen nachgerechnet | einzeln in ms: Stichprobe 0.648, Schwelle 0.428, Bewerten 15.157, Auswahl 1.108, Nachrechnen 0.696
+ 410000 Schluessel, 8064 Zeilen: B 6.471, heute 27.203 (24%), 8 Zeilen nachgerechnet | einzeln in ms: Stichprobe 1.940, Schwelle 1.288, Bewerten 44.450, Auswahl 3.312, Nachrechnen 1.975
+ 850000 Schluessel, 3072 Zeilen: B 11.055, heute 207.112 (5%), 5 Zeilen nachgerechnet | einzeln in ms: Stichprobe 1.366, Schwelle 0.863, Bewerten 29.498, Auswahl 1.111, Nachrechnen 1.299
+ERGEBNIS: alles bitgleich

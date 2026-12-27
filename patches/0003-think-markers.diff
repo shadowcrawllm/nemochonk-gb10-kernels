@@ -1,0 +1,44 @@
+diff --git a/vllm/config/reasoning.py b/vllm/config/reasoning.py
+index 0ac93be..003e9b8 100644
+--- a/vllm/config/reasoning.py
++++ b/vllm/config/reasoning.py
+@@ -9,6 +9,18 @@ from vllm.reasoning import ReasoningParserManager
+ from vllm.tokenizers import cached_tokenizer_from_config
+ 
+ 
++def _marker_ids(tokenizer, text: str) -> list[int]:
++    """Token IDs of a reasoning marker.
++
++    Mistral tokenizers encode special tokens such as ``[THINK]`` as plain text,
++    so the marker would never match the generated control token. Prefer the
++    control token whenever the marker is one.
++    """
++    if text in tokenizer.all_special_tokens:
++        return [tokenizer.convert_tokens_to_ids([text])[0]]
++    return tokenizer.encode(text, add_special_tokens=False)
++
++
+ @config
+ class ReasoningConfig:
+     """Configuration for reasoning models.
+@@ -101,14 +113,14 @@ class ReasoningConfig:
+             # If we don't have valid strings to tokenize,
+             # we can't initialize the token IDs.
+             return
+-        self._reasoning_start_token_ids = tokenizer.encode(
+-            reasoning_start_str, add_special_tokens=False
++        self._reasoning_start_token_ids = _marker_ids(
++            tokenizer, reasoning_start_str
+         )
+-        self._reasoning_end_token_ids = tokenizer.encode(
+-            reasoning_end_str, add_special_tokens=False
++        self._reasoning_end_token_ids = _marker_ids(
++            tokenizer, reasoning_end_str
+         )
+-        self._natural_reasoning_end_token_ids = tokenizer.encode(
+-            natural_reasoning_end_str, add_special_tokens=False
++        self._natural_reasoning_end_token_ids = _marker_ids(
++            tokenizer, natural_reasoning_end_str
+         )
+ 
+         if (

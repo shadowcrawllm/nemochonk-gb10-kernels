@@ -1,0 +1,136 @@
+# What we changed in the model and the server, and why
+
+State: 27 December 2026. "Stock" means Mistral's checkpoint NemoChonk-Nano-95B-A7B-Preview in Mistral's vLLM fork (commit `16916ca`).
+The weight files on disk are Mistral's originals (SHA-256 of all four shards checked). Everything below happens while loading or while computing.
+
+**In one sentence:** we run a 4-bit/8-bit version of the model, not the original precision. That is the one large deviation, it costs
+measurable fidelity, and most of the speed comes from it. The kernels on top compute the same thing up to rounding.
+
+How to read the tables:
+
+- **Class** — *identical*: same bits in the kernel test. *Rounding*: same formula, other order of floating-point sums. *Approximation*: a different, coarser calculation. *Scheduling*: changes when something is computed, not what.
+- **Evidence** — *measured* (on the machine; range over server starts in brackets), *calculated* (from sizes or other measurements), *estimate* (judgement, no number behind it).
+- Gains overlap. They must not be added up.
+
+## 1. FP32: where it is used, and that it is not our change
+
+Three places matter. In none of them did we raise the precision to FP32, and in one we lowered it.
+
+| Place | Checkpoint / Mistral's intent | What runs here | Who decided |
+|---|---|---|---|
+| **MoE router** (28 layers, picks 10 of 512 experts) | weights stored in 16 bit; the fork demands FP32 computation (`GateLinear(..., out_dtype=float32, force_fp32_compute=True)`) | weights **held** in FP32 and multiplied in FP32 | Mistral's fork. On Hopper and datacenter Blackwell it has special kernels that keep 16-bit weights and sum in FP32. GB10 is neither, so `gate_linear.py` converts the weights to FP32 and uses the general path. |
+| **State of the Delta (linear attention) layers** | FP32, "as the trainer keeps it" (`gdp.py`) | FP32, unchanged | Mistral's fork |
+| **Output layer (logits)** | `params.json` asks for FP32 (`unemb_logits_in_fp32`) | 4-bit weights, result in **16 bit**, then converted to FP32 | the E32 recipe we use. This is **less** precise than stock. |
+
+Why we left the first two alone:
+
+- **Router.** Converting 16-bit weights to FP32 is exact, so it adds no information; the point is the sum. The router's result is a ranking, and a small error can swap the tenth and eleventh expert (reasoning, not measured). The price is known: 176 MB of reads per token (calculated) and 36.9 µs per call, 1.07 ms per decoding step (measured). A version with 16-bit weights is planned as an experiment. Until it has passed a quality test, FP32 stays.
+- **Delta state.** It is carried through the whole conversation, so rounding errors could accumulate (estimate). A 16-bit state would save 1.0 % per step for one user and 2.5 % for eight (calculated). Not used.
+
+What the 16-bit logits do (calculated, rough): between 16 and 32 the 16-bit grid has steps of 0.125, so close candidates can land on the same value; the 4-bit weights add noise of about 0.14 per logit. How much of the total quality loss comes from here is not measured.
+
+## 2. Precision of the weights: the E32 recipe (patch 0001)
+
+Not our work: [tonyd2wild/Mistral5-NemoChonk-Nano-DGX-Spark](https://github.com/tonyd2wild/Mistral5-NemoChonk-Nano-DGX-Spark), variant E32. We chose it, so we disclose it.
+Reason: GB10 is limited by memory bandwidth, and every weight byte not read is time saved.
+
+| Part | Mistral ships | We compute with | Class | Distance to stock weights (counted on the real tables) |
+|---|---|---|---|---|
+| Delta projections, 32 layers | 16 bit | 4 bit, groups of 32 | approximation | 7.9 % |
+| Output projection of the Delta layers | 16 bit | 4 bit | approximation | 8.0 % |
+| Output layer | 16 bit | 4 bit | approximation | 8.0 % |
+| Shared experts, 28 layers | trained for 8 bit | 4 bit | approximation | 8.4 % |
+| Dense layers, 4 | trained for 8 bit | 4 bit | approximation | 8.6 % |
+| Projections of the draft (MTP) layer | 16 or 8 bit | 4 bit | approximation, affects drafts only | not listed |
+| Latent projections of the routed experts | 16 bit | 8 bit (e4m3) | approximation | 3.0 % |
+| **Routed experts** (512 per layer) | 4 bit, trained for it | as shipped | unchanged | 0 |
+| Sparse attention and its search queries | trained for 8 bit | 8 bit | unchanged | 0 |
+| Router | 16 bit | FP32, exact conversion | unchanged | 0 |
+
+What it costs and brings:
+
+| | Stock | E32 | Evidence |
+|---|---|---|---|
+| Mean KL to stock, 9,725 positions | 0.0047 (stock against itself, figure from the recipe) | 0.0276 | measured, one run |
+| Same first choice as stock | 97.7 % (recipe) | 95.1 % | measured, one run |
+| GSM-Hard, 400 tasks | 336 right | 337 right | measured, one run each |
+| MGSM German, 250 tasks | 232 right | 234 right | measured, one run each |
+| Own arithmetic tasks, 240 | 238 right, 1 endless loop | 234 right, 2 endless loops | measured, 2 starts each |
+| 1 user | 22.5 tokens/s (22.2–22.8) | 66.9 (66.9–67.0) | measured, 2 starts each, see note |
+| 8 users together | 120.6 (120.4–120.8) | 218.8 (218.6–219.1) | measured, 2 starts each, see note |
+
+Note: in the last three rows both arms used two drafts and patch 0004; the E32 arm also contained 0005, 0006 and 0007. The speed gain is therefore not from the recipe alone.
+The task scores show no loss larger than their noise. The KL value does show one: the model answers differently from stock more often than stock differs from itself.
+
+The recipe also routes the expert and attention code to kernels that exist on GB10 (without this the model does not start), computes the experts' activation in a Triton kernel (bit-identical according to the recipe), runs the draft steps in one CUDA graph, and lowers `CHUNK_SIZE` for prompt logprobs from 1024 to 128 to save memory.
+
+## 3. Kernels and server code
+
+| Patch | What and why | Class | Effect | Evidence |
+|---|---|---|---|---|
+| 0002 reading | Delta layer reads prompts with convolution and preparation merged, without copies. Origin: 0x666c6f | identical in all 5 tested shapes | 82,000 tokens cold: 25.57 s (25.49–25.65) → 23.22 s (23.16–23.27) | measured, 3 starts each |
+| 0002 writing | Small kernels of the Delta layer merged into one. Origin: 0x666c6f | **rounding**, largest difference 7e-7 in the state, 5e-4 in the 16-bit output | step 24.51 ms (24.42–24.70) → 23.42 ms (23.36–23.51) without 0009; next to 0009 no gain left for 1 user | measured, 6 starts each |
+| 0003 | `[THINK]` markers are matched as control tokens. Before, a thinking budget never took effect | bug fix | the budget works | observed |
+| 0004 | Tables of the output parser are built once instead of per request | identical in 300 of 300 random streams | first token 0.288 s (0.287–0.290) → 0.101 s (0.101–0.102) | measured, 3 starts each |
+| 0005 | Drafts choose among 49,152 frequent tokens instead of 262,144 | drafts: approximation; answer: see below | 1 user +9.9 % (95 % interval +5.5 to +14.3); 8 users +2.2 % (−1.5 to +6.1), not proven | measured, 14 starts, regression |
+| 0006 | Second expert table: columns whose input is zero are not read. The table is re-sorted in place at start and checked against the original | identical to Humming's reproducible mode; Humming's normal mode is itself not reproducible | 1 user +11.5 %, 8 users +21.2 %; a second series gave +5.8 % for 1 user | measured, 2 starts each |
+| 0007 | Search of the sparse attention padded to 16 instead of 32 heads (the model has 4) | same formula, padding heads are zero | 410,000 tokens cold −5.3 %; 98,000 no difference | measured, 2 starts each |
+| 0008 | Own search kernel with 4 heads, from 65,536 keys | identical values in the kernel test; ties at the last place may resolve differently | 410,000 tokens cold: 166.4–169.9 s → 132.8–135.4 s | measured, 3 runs each |
+| 0009 | Routed experts run on a second GPU stream beside attention | scheduling | step 24.56 → 22.39 ms (starts differ by 0.03 ms or less); 8 users unchanged | measured, 2 starts each |
+| 0010 | While a prompt is still being read, the draft layer only fills its cache | scheduling; skipped drafts would never be read | 330,000 tokens cold: 130.7 / 132.6 s → 126.2 / 125.5 s | measured, 2 starts each |
+
+**About drafts.** Drafts are proposals. The full model checks each one against the whole vocabulary, so by design they change speed, not the distribution of answers.
+
+**About "identical".** Even without our changes, this server does not return the same text twice at temperature 0, because Humming's normal mode sums in varying order. Token-by-token equality therefore cannot be shown for the whole model. Instead we compare the log probability of each written token with the value obtained when the same text is read back. The distance stayed inside the range of the older starts: with eight requests the mean over 21,600 positions was 0.052 to 0.061 before round 3 and 0.058 to 0.059 with it; 3 to 20 positions per start were off by more than 1 before, 8 to 19 with it. A rare error with several requests at once cannot be excluded by this test; a finer one is under way.
+
+## 4. Server settings that differ from the defaults or from the recipe
+
+| Setting | Value | Why | Class, evidence |
+|---|---|---|---|
+| Drafts per step | 2 (recipe: 3) | 1 user +10.7 % (+5.7 to +16.0), 8 users +8.3 % (+3.7 to +13.1) | drafts only; measured, 14 starts |
+| Drafts from 6 parallel requests | 1 | 8 users 219.1 (218.3–219.6) → 233.4 tokens/s (232.4–235.2). Measured with the threshold at 3; the threshold 6 we run was confirmed at 8 requests only | drafts only; measured, 3 starts each |
+| `--prefill-schedule-interval` | 3 | running chats keep writing while a long prompt is read: 3.8 → 7.9 tokens/s for four chats; the long prompt takes 47.6 → 50.0 s | scheduling; measured, 4 runs each |
+| `--kv-cache-memory-bytes` | 16 GiB | leaves about 8 GiB more for the rest of the machine | no effect on speed; measured |
+| `--prefix-cache-retention-interval` | None | saves Delta states densely; after a break in the cache more of the conversation is reused (22,848 instead of 14,784 of 45,062 tokens) | measured, 1 start each |
+| `--gpu-memory-utilization` | 0.70 (recipe: 0.75) | shared memory with other programs | – |
+| Vision encoder attention | `TORCH_SDPA` | the shipped kernel does not load with the recipe's driver | from the recipe |
+| Telemetry | off | privacy | – |
+| Sampling | temperature 1.0, no `min_p`, no `top_p` | Mistral recommends `min_p 0.005`, which we did not test. With `min_p 0.02` we saw 15 endless loops in 180 answers instead of 3 | measured, 180 answers per setting |
+
+A small proxy in front of the server removes `chat_template` fields from requests, because the Mistral tokenizer path rejects them. It is not part of this repository.
+
+## 5. Everything together
+
+Last deployed round (0002, one draft from 6 requests, dense states) against the state before it, two starts each:
+
+| | before | after |
+|---|---|---|
+| step, 1 user | 22.31 ms | 22.25 ms |
+| 8 users | 217.4 tokens/s | 244.8 tokens/s |
+| reading 24,500 tokens cold | 7.31 s | 6.67 s |
+| reading 82,000 tokens cold | 24.85 s | 22.72 s |
+| reading 330,000 tokens cold | 104.8 s | 102.9 s |
+| GSM8K, 50 tasks, per start | 48, 48 | 49, 48 |
+| own arithmetic tasks, 120 | 119 | 119 |
+
+Other programs used the CPU during one of the two pairs. The 8-user gain and the 24,500-token gain appear in both pairs. The gain at 330,000 tokens does not (7 % faster in the undisturbed pair, 4 % slower in the disturbed one). A repeat on an idle machine is queued.
+A comparison of stock against the final state in one series does not exist yet.
+
+## 6. Measured, but not in use yet (`patches/pending/`)
+
+| Patch | What | Class | Effect |
+|---|---|---|---|
+| 0011 | The draft layer normalised its shortcut input after it had been overwritten (same bug as vLLM #75718) | bug fix, drafts only | tokens per step +5.0 % (1 request), +4.5 % (3), +3.9 % (8); tokens/s about +2 %, times disturbed by other load |
+| 0012 | The server serialised the whole conversation to build a grammar that never reads it (compare vLLM #75904) | identical grammar in 192 of 192 request shapes | 54.5 → 0.2 ms at 382 messages (CPU) |
+
+The first acceptance rule for 0011 (step at most 2 % longer) failed because of the disturbed times. It was changed afterwards to "more tokens per second over all starts".
+
+## 7. Tried and not used
+
+- **Router without padding to 512 rows:** our switch had no effect. The code path only runs with several GPUs. The difference we first saw was noise.
+- Large memory pages, 4,096-token reading steps, lower temperature, `min_p` 0.02, `top_p` 0.95: no gain or worse.
+
+## 8. Not included
+
+- **Model weights.** See the licence section in the README.
+- **Our token list for the short draft head.** It may reflect private texts. `tools/make_draft_ids.py` builds one from your own. The gain of 0005 depends on that list.

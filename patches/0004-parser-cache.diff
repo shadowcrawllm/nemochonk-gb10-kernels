@@ -1,0 +1,49 @@
+diff --git a/vllm/parser/engine/streaming_parser_engine.py b/vllm/parser/engine/streaming_parser_engine.py
+index c697028..fa76306 100644
+--- a/vllm/parser/engine/streaming_parser_engine.py
++++ b/vllm/parser/engine/streaming_parser_engine.py
+@@ -5,6 +5,8 @@ incremental lexing, and state-machine-driven semantic event emission."""
+ 
+ from __future__ import annotations
+ 
++import os
++import threading
+ from collections.abc import Sequence
+ from dataclasses import dataclass
+ 
+@@ -87,6 +89,26 @@ def _build_drop_info(
+     )
+ 
+ 
++# Same approach as PR 13 of 0x666c6f/Mistral5-NemoChonk-Preview (Apache-2.0).
++# Entries pin (config, tokenizer) so their ids cannot be reused while cached.
++_DROP_INFO_CACHE: dict[tuple[int, int], tuple[object, object, _DropInfo | None]] = {}
++_DROP_INFO_LOCK = threading.Lock()
++
++
++def _get_drop_info(config: ParserEngineConfig, tokenizer) -> _DropInfo | None:
++    if os.environ.get("GX_PARSER_DROP_INFO_CACHE", "1") != "1":
++        return _build_drop_info(config, tokenizer)
++    key = (id(config), id(tokenizer))
++    with _DROP_INFO_LOCK:
++        entry = _DROP_INFO_CACHE.get(key)
++        if entry is None:
++            if len(_DROP_INFO_CACHE) >= 64:
++                del _DROP_INFO_CACHE[next(iter(_DROP_INFO_CACHE))]
++            entry = (config, tokenizer, _build_drop_info(config, tokenizer))
++            _DROP_INFO_CACHE[key] = entry
++        return entry[2]
++
++
+ class StreamingParserEngine:
+     """Consumes `(delta_text, delta_token_ids)` pairs and produces a
+     stream of `SemanticEvent` instances.
+@@ -131,7 +153,7 @@ class StreamingParserEngine:
+ 
+         drop_info: _DropInfo | None = None
+         if tokenizer is not None:
+-            drop_info = _build_drop_info(config, tokenizer)
++            drop_info = _get_drop_info(config, tokenizer)
+ 
+         lexer_shape = config.lexer_shape
+         if drop_info is not None:

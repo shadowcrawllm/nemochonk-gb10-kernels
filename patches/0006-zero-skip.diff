@@ -1,0 +1,54 @@
+diff --git a/vllm/model_executor/layers/fused_moe/experts/fused_humming_moe.py b/vllm/model_executor/layers/fused_moe/experts/fused_humming_moe.py
+index 15269e5..3b6c158 100644
+--- a/vllm/model_executor/layers/fused_moe/experts/fused_humming_moe.py
++++ b/vllm/model_executor/layers/fused_moe/experts/fused_humming_moe.py
+@@ -1050,15 +1050,40 @@ class HummingIndexedExperts(HummingExpertsBase):
+                 scatter_idx=scatter_idx,
+             )
+ 
+-        self.humming_forward(
+-            "w2",
+-            inputs=inputs,
+-            weight=w2,
+-            input_scale=input_scale,
+-            input_scale_2=input_scale_2,
+-            outputs=buffers["down_output"].view(-1, hidden_states.size(-1)),
+-            **moe_kwargs2,
+-        )
++        gx_gerechnet = False
++        if os.environ.get("GX_NULLSPRUNG") == "1":
++            # GX: second expert table re-sorted in place, computed by the zero-skipping kernel. The modules live
++            # outside the fork (kernels/zero_skip), search path from GX_NULLSPRUNG_PFAD.
++            import sys
++
++            for gx_pfad in os.environ.get("GX_NULLSPRUNG_PFAD", "/gx:/gxns").split(":"):
++                if gx_pfad not in sys.path:
++                    sys.path.append(gx_pfad)
++            import gx_nullsprung_speicher
++
++            gx_gerechnet = gx_nullsprung_speicher.zweite_tabelle(
++                self,
++                w2_cfg,
++                w2,
++                self.quant_config.w2_scale,
++                inputs,
++                buffers["down_output"].view(-1, hidden_states.size(-1)),
++                topk_ids,
++                expert_map,
++                expert_tokens_meta,
++                scatter_idx,
++                moe_kwargs2,
++            )
++        if not gx_gerechnet:
++            self.humming_forward(
++                "w2",
++                inputs=inputs,
++                weight=w2,
++                input_scale=input_scale,
++                input_scale_2=input_scale_2,
++                outputs=buffers["down_output"].view(-1, hidden_states.size(-1)),
++                **moe_kwargs2,
++            )
+ 
+         # expert_map masks any non-local id; num_valid_tokens bounds the
+         # persistent kernel to the real token rows [0, num_recv) so the padding

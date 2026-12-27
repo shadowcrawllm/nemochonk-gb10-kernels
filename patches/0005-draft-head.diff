@@ -1,0 +1,125 @@
+diff --git a/vllm/models/mistral/mistral_large5/nvidia/mtp.py b/vllm/models/mistral/mistral_large5/nvidia/mtp.py
+index 526b95a..2d1fd85 100644
+--- a/vllm/models/mistral/mistral_large5/nvidia/mtp.py
++++ b/vllm/models/mistral/mistral_large5/nvidia/mtp.py
+@@ -8,6 +8,8 @@ from typing import ClassVar
+ 
+ import regex as re
+ import torch
++
++from vllm.logger import init_logger
+ from torch import nn
+ from transformers import PreTrainedConfig
+ 
+@@ -297,6 +299,28 @@ class MistralLarge5MTPModel(nn.Module):
+         return x
+ 
+ 
++logger = init_logger(__name__)
++
++
++def _gx_draft_vocab_size() -> int:
++    import os as _os
++
++    try:
++        return int(_os.environ.get("GX_MTP_DRAFT_VOCAB", "0") or 0)
++    except ValueError:
++        return 0
++
++
++class _GxQuantHeadCall:
++    """Callable like ReplicatedLinear: returns (logits, None) through the head's quantized GEMM."""
++
++    def __init__(self, head: nn.Module) -> None:
++        self.head = head
++
++    def __call__(self, x: torch.Tensor):
++        return self.head.quant_method.apply(self.head, x), None
++
++
+ class MistralLarge5MTP(nn.Module, SupportsMultiModalEmbeddings):
+     """vLLM-native sequential MTP drafter for ML5 Nano and Flash."""
+ 
+@@ -397,8 +421,82 @@ class MistralLarge5MTP(nn.Module, SupportsMultiModalEmbeddings):
+         return self.model(input_ids, positions, hidden_states, inputs_embeds)
+ 
+     def compute_logits(self, hidden_states: torch.Tensor) -> torch.Tensor | None:
++        k = _gx_draft_vocab_size()
++        if k:
++            return self._gx_small_vocab_logits(hidden_states, k)
+         return self.logits_processor(self.lm_head, hidden_states)
+ 
++    def _gx_small_vocab_logits(self, hidden_states: torch.Tensor, k: int) -> torch.Tensor:
++        """Shortened draft vocabulary (FR-Spec style, GX_MTP_DRAFT_VOCAB=K): drafts compute logits only
++        over K token ids (a given list, else the first K ids) with an INT4 head of their own; all other
++        tokens get -inf. The target model still verifies every token against the full vocabulary."""
++        head = getattr(self, "_gx_small_head", None)
++        if head is None:
++            head = self._gx_build_small_head(k, hidden_states.device)
++        small = self._gx_small_logits_processor(head, hidden_states)
++        if small is None:
++            return None
++        full = small.new_full((small.shape[0], self.config.vocab_size), float("-inf"))
++        ids = self._gx_small_ids
++        if ids is None:
++            full[:, :k] = small[:, :k]
++        else:
++            full.index_copy_(1, ids, small[:, :k])
++        return full
++
++    def _gx_build_small_head(self, k: int, device: torch.device) -> nn.Module:
++        import os as _os
++
++        from safetensors import safe_open
++
++        from vllm.model_executor.layers.quantization.online.int4 import (
++            Int4PerGroup32AsymLMHeadMethod,
++        )
++        from vllm.utils.torch_utils import set_default_torch_dtype
++
++        root = _os.environ.get("GX_MTP_DRAFT_VOCAB_PATH", "/model")
++        index = _os.path.join(root, "consolidated.safetensors.index.json")
++        import json as _json
++
++        shard = _json.load(open(index))["weight_map"]["output.weight"]
++        with safe_open(_os.path.join(root, shard), framework="pt", device="cpu") as f:
++            ids_path = _os.environ.get("GX_MTP_DRAFT_VOCAB_IDS")
++            if ids_path:
++                # Selection by counted frequency instead of by token id.
++                ids = torch.tensor(_json.load(open(ids_path)), dtype=torch.long)
++                if ids.numel() != k or ids.unique().numel() != k or int(ids.min()) < 0 or int(ids.max()) >= self.config.vocab_size:
++                    raise ValueError(f"GX_MTP_DRAFT_VOCAB_IDS does not match K={k}")
++                weight = f.get_tensor("output.weight")[ids].to(torch.bfloat16)
++                self._gx_small_ids = ids.to(device)
++            else:
++                weight = f.get_slice("output.weight")[:k].to(torch.bfloat16)
++                self._gx_small_ids = None
++        hidden = weight.shape[1]
++        with set_default_torch_dtype(torch.bfloat16):
++            head = ParallelLMHead(
++                k,
++                hidden,
++                params_dtype=torch.bfloat16,
++                prefix="gx_draft_small_lm_head",
++                quant_method=Int4PerGroup32AsymLMHeadMethod(),
++            )
++        head.weight = torch.nn.Parameter(weight.to(device), requires_grad=False)
++        head.quant_method.process_weights_after_loading(head)
++        for param in head.parameters(recurse=False):
++            if hasattr(param, "weight_loader"):
++                del param.weight_loader
++        # As for the target head (model.py, logits_int4): the LogitsProcessor goes through
++        # `_mxfp8_head` (quantized GEMM, BF16 output, then upcast to head_dtype).
++        head._mxfp8_head = (_GxQuantHeadCall(head),)
++        self._gx_small_head = head
++        self._gx_small_logits_processor = LogitsProcessor(
++            k, soft_cap=getattr(self.config, "softmax_tanh_gating", None)
++        )
++        # Built lazily, outside the config context: take head_dtype from the regular draft head.
++        self._gx_small_logits_processor.head_dtype = self.logits_processor.head_dtype
++        logger.info("GX: MTP draft head shortened to %d tokens (INT4, %d x %d).", k, k, hidden)
++        return head
++
+     def is_checkpoint_tensor_used(self, name: str) -> bool:
+         return name.startswith("mtp_")
+ 

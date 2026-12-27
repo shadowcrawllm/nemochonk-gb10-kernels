@@ -1,0 +1,47 @@
+nemochonk-gb10-kernels
+Copyright 2026 ShadowCrawLLM authors
+
+Patches, kernels, checks and measurements for serving Mistral 5 Nano (NemoChonk-Nano-95B-A7B-Preview) on one
+NVIDIA GB10 machine. Licensed under the Apache License, Version 2.0 (see LICENSE), except where noted below.
+
+The files in patches/ modify Mistral's vLLM fork, https://github.com/mistral/Mistral5-NemoChonk-Preview
+(commit 16916ca8d880553d3fa46e40715654c1b6d2f2c3), which is based on vLLM
+(https://github.com/vllm-project/vllm). Both are licensed under the Apache License, Version 2.0. The patches contain
+excerpts of that code as context. Every file a patch touches is thereby marked as modified.
+
+Third-party work included here
+------------------------------
+patches/0001-sm121-recipe.diff
+  Unchanged copy of patches/all_patches.diff from
+  https://github.com/tonyd2wild/Mistral5-NemoChonk-Nano-DGX-Spark (commit 340d87d).
+  Copyright 2026 Tech2wild. Apache License, Version 2.0.
+
+patches/0002-delta-layer.diff
+  Taken from https://github.com/0x666c6f/Mistral5-NemoChonk-Preview (main, commit c21af0c), Apache License,
+  Version 2.0, Copyright contributors to the vLLM project. Nine of its eleven files are byte-identical to that commit;
+  envs.py carries only the switches this patch needs, and gdp.py lacks the two places that refer to an SM12x BF16 kernel.
+  It modifies vLLM's vendored copy of flash-linear-attention:
+  MIT License, Copyright (c) 2023-2025, Songlin Yang, Yu Zhang (LICENSES/MIT-flash-linear-attention.txt).
+
+patches/0004-parser-cache.diff
+  Own code after the approach of pull request 13 in 0x666c6f/Mistral5-NemoChonk-Preview.
+
+patches/pending/0011-mtp-shortcut-norm.diff, patches/pending/0012-grammar-no-messages.diff
+  Own code after vLLM pull requests 75718 and 75904.
+
+kernels/search_head/bewertung.cu
+  Own kernel, written with DeepGEMM's sm120_fp8_mqa_logits as the model; it reproduces that kernel's order of
+  computation. DeepGEMM: MIT License, Copyright (c) 2025 DeepSeek (LICENSES/MIT-DeepGEMM.txt).
+
+Used at run time, not included: Humming (https://github.com/vllm-project/humming, Apache License, Version 2.0). The kernels
+load through its runtime and read its weight layout.
+
+Ideas without code: that skipping zero inputs of the second expert table works on GB10 was shown before us by
+Layr-Labs/cudafast-nemotron35-lightning-30b-a3b-engine, pull request 161. No code was taken from there.
+
+Model weights
+-------------
+None are included. NemoChonk-Nano-95B-A7B-Preview is released under the Mistral 5 Ecosystem Open-Weight License,
+which governs the weights and everything derived from them.
+
+Unofficial community work. Not affiliated with or endorsed by Mistral AI, NVIDIA or the vLLM project.

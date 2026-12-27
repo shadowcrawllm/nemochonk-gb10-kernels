@@ -1,0 +1,94 @@
+diff --git a/vllm/model_executor/layers/sparse_attn_indexer.py b/vllm/model_executor/layers/sparse_attn_indexer.py
+index 28d6f13..05a6055 100644
+--- a/vllm/model_executor/layers/sparse_attn_indexer.py
++++ b/vllm/model_executor/layers/sparse_attn_indexer.py
+@@ -3,6 +3,8 @@
+ """Custom Sparse Attention Indexer layers."""
+ 
+ import math
++import os
++import sys
+ from functools import partial
+ from typing import TYPE_CHECKING
+ 
+@@ -93,6 +95,12 @@ if TYPE_CHECKING:
+     from vllm.v1.attention.ops.dcp_shardq.context import DcpShardQContext
+ 
+ 
++# GX10: own 4-head scoring + top-k for long prefill contexts (off by default).
++_GX_LESEKOPF = None
++if os.environ.get("GX_LESEKOPF", "0") == "1":
++    sys.path.insert(0, os.environ.get("GX_GRUPPENAUSWAHL_PFAD", "/gxga"))
++    import gx_lesekopf as _GX_LESEKOPF
++
+ # MXFP4 layout: 2 values packed per byte, ue8m0 (1-byte) scale per block of 32.
+ MXFP4_BLOCK_SIZE = 32
+ 
+@@ -959,6 +967,23 @@ def sparse_attn_indexer(
+             if chunk.local_total_seq_lens == 0 or q_slice.shape[0] == 0:
+                 logits = q_slice.new_empty((q_slice.shape[0], 0), dtype=torch.float32)
+                 topk_indices.fill_(-1)
++            elif (
++                _GX_LESEKOPF is not None
++                and not use_fp4_cache
++                and candidate_blocks is None
++                and prefill_dcp_world_size == 1
++                and _GX_LESEKOPF.einlesen(
++                    q_slice,
++                    prefill_weights[row_start:row_end],
++                    k_quant[: chunk.local_total_seq_lens],
++                    k_scale[: chunk.local_total_seq_lens].view(torch.float32).squeeze(-1),
++                    cu_seqlen_ks,
++                    cu_seqlen_ke,
++                    chunk.max_seqlen_k,
++                    topk_indices,
++                )
++            ):
++                logits = q_slice.new_empty((q_slice.shape[0], 0), dtype=torch.float32)
+             elif fused_mqa_topk and fused_mqa_topk_chunk(
+                 chunk.max_seqlen_k,
+                 k_quant.shape[0],
+diff --git a/vllm/v1/attention/backends/mla/indexer.py b/vllm/v1/attention/backends/mla/indexer.py
+index 3c1a40d..7007ed5 100644
+--- a/vllm/v1/attention/backends/mla/indexer.py
++++ b/vllm/v1/attention/backends/mla/indexer.py
+@@ -1,5 +1,7 @@
+ # SPDX-License-Identifier: Apache-2.0
+ # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
++import os
++import sys
+ from dataclasses import dataclass
+ from typing import Any
+ 
+@@ -59,6 +61,12 @@ from vllm.v1.kv_cache_interface import (
+ 
+ logger = init_logger(__name__)
+ 
++# GX10: own 4-head scoring + top-k for long prefill contexts (off by default).
++_GX_LESEKOPF = None
++if os.environ.get("GX_LESEKOPF", "0") == "1":
++    sys.path.insert(0, os.environ.get("GX_GRUPPENAUSWAHL_PFAD", "/gxga"))
++    import gx_lesekopf as _GX_LESEKOPF
++
+ # The DSA indexer K cache is always quantized; "auto" means fp8 (V3.2 layout)
+ # and mxfp4 is the opt-in Blackwell and gfx950 path.
+ DSA_INDEXER_KV_DTYPES = ("fp8", "mxfp4")
+@@ -1076,6 +1084,7 @@ class DeepseekV32IndexerMetadataBuilder(AttentionMetadataBuilder):
+         # fused_mqa_topk on budget-planned chunks.
+         model_config = self.vllm_config.model_config
+         cfg = model_config.hf_text_config if model_config is not None else None
++        gx_lesekopf = _GX_LESEKOPF is not None and _GX_LESEKOPF.passt(cfg)
+         self.fused_mqa_topk_eligible = cfg is not None and use_fused_mqa_topk(
+             query_shape=(
+                 getattr(cfg, "index_n_heads", 0),
+@@ -1086,6 +1095,10 @@ class DeepseekV32IndexerMetadataBuilder(AttentionMetadataBuilder):
+             fp4_cache=self.indexer_uses_fp4,
+             full_context=self.use_pcp or self.dcp_world_size == 1,
+         )
++        # Chunks for the GX10 kernel are not bounded by the logits budget either.
++        self.fused_mqa_topk_eligible |= gx_lesekopf
++        if gx_lesekopf:
++            _GX_LESEKOPF.vorbereiten()
+ 
+         next_n = self.num_speculative_tokens + 1
+         self.decode_threshold = next_n

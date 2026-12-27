@@ -1,0 +1,10 @@
+   ok     1 Nutzer 62.1 -> 65.7 Tokens/s, mindestens +3 %
+   ok     8 Nutzer 179.6 -> 218.6 Tokens/s, mindestens +10 %
+   ok     keine Fehler in den Schrittmessungen
+   ok     Einlesen 8k: 2.07 -> 2.05 s, hoechstens +4 %
+   ok     Einlesen 30k: 7.42 -> 7.35 s, hoechstens +4 %
+   ok     Einlesen 100k: 26.41 -> 25.64 s, hoechstens +4 %
+   ok     Pruefcodes aus dem Cache 12 von 12 (heute 12)
+   ok     Pruefcode nach Cache-Bruch 4 von 4 (heute 4 von 4)
+   ok     GSM8K-50 [48, 49] (heute [49, 49]), jeder Start mindestens 46
+KANDIDAT BESTANDEN

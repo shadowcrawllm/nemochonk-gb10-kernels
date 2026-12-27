@@ -1,0 +1,80 @@
+diff --git a/vllm/models/mistral/mistral_large5/nvidia/routed_moe_overlap.py b/vllm/models/mistral/mistral_large5/nvidia/routed_moe_overlap.py
+index 23512c2..11137c9 100644
+--- a/vllm/models/mistral/mistral_large5/nvidia/routed_moe_overlap.py
++++ b/vllm/models/mistral/mistral_large5/nvidia/routed_moe_overlap.py
+@@ -48,6 +48,7 @@ import functools
+ import json
+ import os
+ from collections.abc import Callable
++from contextlib import AbstractContextManager, nullcontext
+ from dataclasses import dataclass
+ from pathlib import Path
+ from typing import Any, Self
+@@ -81,6 +82,7 @@ from vllm.v1.worker.gpu.cudagraph_utils import (
+     CreateForwardFn,
+     CudaGraphManager,
+ )
++from vllm.v1.worker.workspace import current_workspace_manager, use_workspace_lane
+ 
+ logger = init_logger(__name__)
+ 
+@@ -114,7 +116,26 @@ class _OverlapPolicy:
+ 
+ 
+ CONFIGS_DIR = Path(__file__).with_name("routed_moe_overlap_configs")
+-_SUPPORTED_EXPERTS = (FlashInferCuteDSLMxfp4Experts,)
++_SUPPORTED_EXPERTS: tuple[type, ...] = (FlashInferCuteDSLMxfp4Experts,)
++# GX: Humming experts keep their scratch (and their latent output) in the
++# workspace manager, which the sparse-attention mixer also uses. On the side
++# stream they therefore run in a workspace lane of their own (`_side_lane`).
++if os.getenv("GX_NEBENSTROM", "0") == "1":
++    from vllm.model_executor.layers.fused_moe.experts.fused_humming_moe import (
++        HummingIndexedExperts,
++    )
++
++    _SUPPORTED_EXPERTS += (HummingIndexedExperts,)
++
++
++def _side_lane() -> AbstractContextManager[None]:
++    """The workspace lane of the side stream's work: the manager's last one,
++    which `gpu_worker._num_workspace_lanes` adds with GX_NEBENSTROM=1."""
++    if os.getenv("GX_NEBENSTROM", "0") != "1":
++        return nullcontext()
++    lanes = current_workspace_manager()._num_lanes
++    assert lanes > 1, "GX_NEBENSTROM needs a workspace lane of its own"
++    return use_workspace_lane(lanes - 1)
+ 
+ 
+ def _config_device_name() -> str:
+@@ -529,7 +550,7 @@ class RoutedMoEOverlap:
+             self.deferred_side_epilogue = False
+             assert self.pending is not None, f"{self.name}: side epilogue, no fork"
+             self.mixer_all_reduce_event.record(current_stream())
+-            with torch.cuda.stream(self.fork_stream):
++            with torch.cuda.stream(self.fork_stream), _side_lane():
+                 self.fork_stream.wait_event(self.mixer_all_reduce_event)
+                 self.pending = self.epilogue(self.pending, False)
+                 self.pending_final = True
+@@ -554,7 +575,7 @@ class RoutedMoEOverlap:
+         # Main-stream allocations that the side stream reads.
+         self.keep = prologue_inputs
+         self.fork_event.record(current_stream())
+-        with torch.cuda.stream(self.fork_stream):
++        with torch.cuda.stream(self.fork_stream), _side_lane():
+             self.fork_stream.wait_event(self.fork_event)
+             if side_prologue:
+                 routed_input, router_logits = self.prologue(shortcut, self.quantized)
+diff --git a/vllm/v1/worker/gpu_worker.py b/vllm/v1/worker/gpu_worker.py
+index e3544e3..c7a25e0 100644
+--- a/vllm/v1/worker/gpu_worker.py
++++ b/vllm/v1/worker/gpu_worker.py
+@@ -608,7 +608,8 @@ class Worker(WorkerBase):
+         init_workspace_manager(
+             self.device,
+             num_ubatches,
+-            _num_workspace_lanes(self.vllm_config),
++            _num_workspace_lanes(self.vllm_config)
++            + int(os.getenv("GX_NEBENSTROM", "0") == "1"),  # GX: side-stream lane
+             # Scratch holds no state across steps: discard it on sleep.
+             alloc_context=lambda: self._maybe_get_memory_pool_context("workspace"),
+         )

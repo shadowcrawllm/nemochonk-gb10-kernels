@@ -1,0 +1,13 @@
+diff --git a/vllm/models/mistral/mistral_large5/nvidia/indexer.py b/vllm/models/mistral/mistral_large5/nvidia/indexer.py
+index 716b516..06f89f9 100644
+--- a/vllm/models/mistral/mistral_large5/nvidia/indexer.py
++++ b/vllm/models/mistral/mistral_large5/nvidia/indexer.py
+@@ -50,7 +50,7 @@ from vllm.v1.kv_cache_interface import (
+ 
+ # DeepGEMM instantiates its MQA-logits kernels only for these indexer head
+ # counts (`csrc/apis/attention.hpp` asserts num_heads == 32 or 64).
+-_DEEP_GEMM_MQA_LOGITS_NUM_HEADS = (32, 64)
++_DEEP_GEMM_MQA_LOGITS_NUM_HEADS = (16, 32, 64)
+ 
+ DEFAULT_DSA_FP8_INDEXER_Q_AMAX_FLOOR = 1e-10
+ DEFAULT_DSA_FP8_INDEXER_K_AMAX_FLOOR = 1e-10

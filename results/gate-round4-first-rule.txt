@@ -1,0 +1,6 @@
+   NICHT  1 Anfragen: Tokens je Schritt 1.532 -> 1.609 (+5.0 %), Schritt 22.40 -> 22.95 ms; mehr Tokens je Schritt in jedem Start (bei 2 im Mittel), Schritt hoechstens +2 %
+   ok     2 Anfragen: Tokens je Schritt 1.854 -> 1.944 (+4.9 %), Schritt 30.11 -> 30.52 ms; mehr Tokens je Schritt in jedem Start (bei 2 im Mittel), Schritt hoechstens +2 %
+   NICHT  3 Anfragen: Tokens je Schritt 1.794 -> 1.874 (+4.5 %), Schritt 36.13 -> 37.09 ms; mehr Tokens je Schritt in jedem Start (bei 2 im Mittel), Schritt hoechstens +2 %
+   ok     6 Anfragen: Tokens je Schritt 1.755 -> 1.836 (+4.6 %), Schritt 54.24 -> 54.81 ms; mehr Tokens je Schritt in jedem Start (bei 2 im Mittel), Schritt hoechstens +2 %
+   NICHT  8 Anfragen: Tokens je Schritt 1.743 -> 1.812 (+3.9 %), Schritt 64.52 -> 66.72 ms; mehr Tokens je Schritt in jedem Start (bei 2 im Mittel), Schritt hoechstens +2 %
+KANDIDAT NICHT BESTANDEN

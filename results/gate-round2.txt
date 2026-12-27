@@ -1,0 +1,12 @@
+   ok     Schritt bei 1 Nutzer 24.55 -> 22.37 ms, mindestens -3 %
+   ok     8 Nutzer 218.0 -> 221.5 Tokens/s, hoechstens -2 %
+   ok     keine Fehler
+   ok     Einlesen 8k: 2.08 -> 2.06 s, hoechstens +4 %
+   ok     Einlesen 30k: 7.36 -> 7.27 s, hoechstens +4 %
+   ok     Einlesen 100k: 25.71 -> 25.11 s, hoechstens +4 %
+   ok     Einlesen 400k: 134.05 -> 127.96 s, hoechstens +4 %
+   ok     Schreiben gegen Lesen einzeln: Mittel 0.0500 -> 0.0565, p99 0.386 -> 0.440, ueber 1: 2 -> 3; hoechstens +15 % / +20 %
+   ok     Schreiben gegen Lesen zu_acht: Mittel 0.0571 -> 0.0603, p99 0.422 -> 0.441, ueber 1: 12 -> 18; hoechstens +15 % / +20 %
+   ok     GSM8K-50 [49, 48] (Basis [49, 48]), mindestens 46
+   ok     Rechenaufgaben richtig 119 von 120 (Basis 117), Schleifen 2 (Basis 2); hoechstens 7 weniger richtig
+KANDIDAT BESTANDEN

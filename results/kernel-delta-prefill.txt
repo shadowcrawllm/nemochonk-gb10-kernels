@@ -1,0 +1,11 @@
+Quelle /work/src-einlesen/vllm/models/mistral/mistral_large5/nvidia/gdp.py
+[8192]: Abweichung (Ausgabe, Zustand, Faltungsrest) neu/heute ['0.00e+00', '0.00e+00', '0.00e+00'], heute/heute ['0.00e+00', '0.00e+00', '0.00e+00'], Eingabe um 1 Rundung gestoert ['8.50e-03', '8.49e-03', '3.39e-03'], endlich True
+   ms heute 20.41 (19.69-20.54), neu 13.01 (12.95-13.57), -36.3 %
+[7040]: Abweichung (Ausgabe, Zustand, Faltungsrest) neu/heute ['0.00e+00', '0.00e+00', '0.00e+00'], heute/heute ['0.00e+00', '0.00e+00', '0.00e+00'], Eingabe um 1 Rundung gestoert ['8.51e-03', '8.46e-03', '3.36e-03'], endlich True
+   ms heute 17.16 (16.87-17.53), neu 11.14 (11.03-11.58), -35.1 %
+[1000]: Abweichung (Ausgabe, Zustand, Faltungsrest) neu/heute ['0.00e+00', '0.00e+00', '0.00e+00'], heute/heute ['0.00e+00', '0.00e+00', '0.00e+00'], Eingabe um 1 Rundung gestoert ['8.47e-03', '8.49e-03', '3.38e-03'], endlich True
+   ms heute 2.31 (2.30-2.32), neu 1.51 (1.49-1.54), -34.5 %
+[7040, 1000, 151]: Abweichung (Ausgabe, Zustand, Faltungsrest) neu/heute ['0.00e+00', '0.00e+00', '0.00e+00'], heute/heute ['0.00e+00', '0.00e+00', '0.00e+00'], Eingabe um 1 Rundung gestoert ['8.50e-03', '8.43e-03', '3.78e-03'], endlich True
+   ms heute 20.33 (19.83-20.65), neu 12.93 (12.89-13.18), -36.4 %
+[151, 640, 3000, 77]: Abweichung (Ausgabe, Zustand, Faltungsrest) neu/heute ['0.00e+00', '0.00e+00', '0.00e+00'], heute/heute ['0.00e+00', '0.00e+00', '0.00e+00'], Eingabe um 1 Rundung gestoert ['8.47e-03', '8.37e-03', '3.83e-03'], endlich True
+   ms heute 9.30 (9.28-9.98), neu 6.10 (6.09-6.13), -34.4 %
