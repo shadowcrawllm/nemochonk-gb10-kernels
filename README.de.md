@@ -20,7 +20,7 @@ Klassen: *bitgleich* = gleiche Bits, *Rundung* = gleiche Formel, andere Reihenfo
 
 | Hebel | Was es ist | Ergebnis | Art | Klasse |
 |---|---|---|---|---|
-| 4-Bit-Gewichte, Rezept E32 (0001) | große Tabellen beim Laden auf 4 Bit gerundet | 1 Nutzer 22,5 → 66,9 Tokens/s, 8 Nutzer 120,6 → 218,8, zusammen mit 0005 bis 0007 | gemessen, je 2 Starts | **Näherung** (KL 0,0276 gegen 0,0047 beim Original gegen sich selbst) |
+| 4-Bit-Gewichte, Rezept E32 (0001) | große Tabellen beim Laden auf 4 Bit gerundet | 1 Nutzer 22,5 → 66,9 Tokens/s, 8 Nutzer 120,6 → 218,8, **nicht das Rezept allein**: siehe Hinweis unten | gemessen, je 2 Starts; wird wiederholt | **Näherung** (KL 0,0276 gegen 0,0047 beim Original gegen sich selbst) |
 | Nullen-Kernel (0006) | 74 bis 91 % der Eingänge der zweiten Expertentabelle sind genau null (in sechs Schichten gezählt); ihre Spalten werden nicht gelesen | 1 Nutzer +11,5 % (zweite Reihe: +5,8 %), 8 Nutzer +21,2 % | gemessen, je 2 Starts | bitgleich mit Hummings wiederholbarem Modus |
 | **Suchkern mit 4 Köpfen (0008)** | siehe „Lesekopf“ unten | 410.000 Tokens kalt: 166,4–169,9 → 132,8–135,4 s | gemessen, je 3 Läufe | gleiche Werte |
 | Suche auf 16 statt 32 Köpfe aufgefüllt (0007) | erster Schritt zu 0008 | 410.000 Tokens kalt −5,3 %, 16.400 neue Tokens −10,5 %; 98.000 Tokens kein Unterschied | gemessen, je 2 Starts | gleiche Formel |
@@ -37,6 +37,9 @@ Klassen: *bitgleich* = gleiche Bits, *Rundung* = gleiche Formel, andere Reihenfo
 | Parser-Tabellen einmal gebaut (0004) | Server-Code | erstes Token 0,288 (0,287–0,290) → 0,101 s (0,101–0,102) | gemessen, je 3 Starts | bitgleich |
 | Lange Prompts gedrosselt | gelesen wird nur jeden dritten Schritt, solange andere schreiben | vier Chats 3,8 (3,2–4,1) → 7,9 Tokens/s (7,8–8,1), der lange Prompt 47,6 → 50,0 s | gemessen, je 4 Durchgänge | Ablauf |
 | KV-Cache fest auf 16 GiB | Speicher | rund 8 GiB mehr frei, kein Tempo | gemessen | – |
+
+**Hinweis zum Ausgangswert von 22,5 Tokens/s.** Beide Seiten liefen mit zwei Entwürfen und unserem Patch 0004, 22,5 ist also nicht ganz das unberührte Original. Die Seite mit 66,9 enthielt außerdem unsere Patches 0005 bis 0007. Der Autor des Rezepts nennt mit drei Entwürfen und anderen Testfragen 29,3 Tokens/s für das Original und 71,5 für E32.
+Ein Lauf, der den unberührten Fork, das Rezept allein und unseren Stand trennt (je drei Starts), ist eingereiht.
 
 ### Lesekopf
 

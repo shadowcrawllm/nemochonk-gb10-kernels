@@ -59,7 +59,7 @@ What it costs and brings:
 | 1 user | 22.5 tokens/s (22.2–22.8) | 66.9 (66.9–67.0) | measured, 2 starts each, see note |
 | 8 users together | 120.6 (120.4–120.8) | 218.8 (218.6–219.1) | measured, 2 starts each, see note |
 
-Note: in the last three rows both arms used two drafts and patch 0004; the E32 arm also contained 0005, 0006 and 0007. The speed gain is therefore not from the recipe alone.
+Note: in the last three rows both arms used two drafts and patch 0004; the E32 arm also contained 0005, 0006 and 0007. The speed gain is therefore not from the recipe alone, and 22.5 is not quite the untouched original. A run that separates the untouched fork, the recipe alone and our state (three starts each) is queued.
 The task scores show no loss larger than their noise. The KL value does show one: the model answers differently from stock more often than stock differs from itself.
 
 The recipe also routes the expert and attention code to kernels that exist on GB10 (without this the model does not start), computes the experts' activation in a Triton kernel (bit-identical according to the recipe), runs the draft steps in one CUDA graph, and lowers `CHUNK_SIZE` for prompt logprobs from 1024 to 128 to save memory.

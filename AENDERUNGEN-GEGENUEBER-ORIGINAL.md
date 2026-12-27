@@ -58,7 +58,7 @@ Was es kostet und bringt:
 | 1 Nutzer | 22,5 Tokens/s (22,2–22,8) | 66,9 (66,9–67,0) | gemessen, je 2 Starts, siehe Hinweis |
 | 8 Nutzer zusammen | 120,6 (120,4–120,8) | 218,8 (218,6–219,1) | gemessen, je 2 Starts, siehe Hinweis |
 
-Hinweis: In den letzten drei Zeilen liefen beide Seiten mit zwei Entwürfen und Patch 0004; die E32-Seite enthielt außerdem 0005, 0006 und 0007. Der Tempogewinn kommt also nicht vom Rezept allein.
+Hinweis: In den letzten drei Zeilen liefen beide Seiten mit zwei Entwürfen und Patch 0004; die E32-Seite enthielt außerdem 0005, 0006 und 0007. Der Tempogewinn kommt also nicht vom Rezept allein, und 22,5 ist nicht ganz das unberührte Original. Ein Lauf, der den unberührten Fork, das Rezept allein und unseren Stand trennt (je drei Starts), ist eingereiht.
 Die Aufgaben zeigen keinen Verlust, der größer wäre als ihre Streuung. Der KL-Wert zeigt einen: Das Modell antwortet öfter anders als das Original, als das Original von sich selbst abweicht.
 
 Das Rezept lenkt außerdem Experten und Attention auf Kerne, die es auf dem GB10 gibt (sonst startet das Modell nicht), rechnet die Aktivierung der Experten in einem Triton-Kern (laut Rezept bitgleich), führt die Entwurfsschritte in einem CUDA-Graphen aus und senkt `CHUNK_SIZE` für Prompt-Logprobs von 1024 auf 128, um Speicher zu sparen.

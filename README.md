@@ -25,7 +25,7 @@ timing only, *drafts* = changes only proposals that the full model checks.
 
 | Lever | What it is | Result | Kind | Class |
 |---|---|---|---|---|
-| 4-bit weights, recipe E32 (0001) | large tables rounded to 4 bit at load | 1 user 22.5 → 66.9 tokens/s, 8 users 120.6 → 218.8, together with 0005 to 0007 | measured, 2 starts each | **approximation** (KL 0.0276 against 0.0047 for stock with itself) |
+| 4-bit weights, recipe E32 (0001) | large tables rounded to 4 bit at load | 1 user 22.5 → 66.9 tokens/s, 8 users 120.6 → 218.8, **not the recipe alone**: see note below | measured, 2 starts each; being repeated | **approximation** (KL 0.0276 against 0.0047 for stock with itself) |
 | Zero-skipping expert kernel (0006) | 74 to 91 % of the inputs to the second expert table are exactly zero (counted in six layers); their columns are not read | 1 user +11.5 % (second series: +5.8 %), 8 users +21.2 % | measured, 2 starts each | identical to Humming's reproducible mode |
 | **Search kernel with 4 heads (0008)** | see "Search head" below | 410,000 tokens cold: 166.4–169.9 → 132.8–135.4 s | measured, 3 runs each | identical values |
 | Search padded to 16 instead of 32 heads (0007) | first step towards 0008 | 410,000 tokens cold −5.3 %, 16,400 new tokens −10.5 %; 98,000 tokens no difference | measured, 2 starts each | same formula |
@@ -42,6 +42,10 @@ timing only, *drafts* = changes only proposals that the full model checks.
 | Parser tables built once (0004) | server code | first token 0.288 (0.287–0.290) → 0.101 s (0.101–0.102) | measured, 3 starts each | identical |
 | Long prompts throttled | reading only every third step while others write | four chats 3.8 (3.2–4.1) → 7.9 tokens/s (7.8–8.1), the long prompt 47.6 → 50.0 s | measured, 4 runs each | scheduling |
 | KV cache fixed at 16 GiB | memory | about 8 GiB more free, no speed | measured | – |
+
+**Note on the starting point of 22.5 tokens/s.** Both sides ran with two drafts and our patch 0004, so 22.5 is not quite the untouched original. The 66.9 side also
+contained our patches 0005 to 0007. The recipe's author reports 29.3 tokens/s for stock and 71.5 for E32 with three drafts, on a different set of prompts.
+A run that separates the untouched fork, the recipe alone and our state (three starts each) is queued.
 
 ### Search head
 

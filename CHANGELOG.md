@@ -5,6 +5,7 @@ Kinds of numbers: *measured*, *kernel test*, *calculated*, *provisional* (see RE
 
 ## 2026-12-28
 
+- **Clarified:** the starting value of 22.5 tokens/s was measured with two drafts and our patch 0004, not with the untouched original. A cleaner comparison with three starts each is queued.
 - **Round 4 in use:** patches 0011 (bug fix in the draft layer) and 0012 (grammar without messages) moved from pending. 0011 passed only after its acceptance rule was changed; both results are in `results/`.
 - **Open question.** In long texts (3,000 tokens) writing and reading differ two to three times as much as two readings of the same text (measured, 14 texts). No error was found. The state before round 3 and stock are to be measured the same way.
 - README: results per lever, with sections on the search head and the router, and a list of what did not work. German README added.
