@@ -1,6 +1,6 @@
 # Was wir am Modell und am Server geändert haben, und warum
 
-Stand: 27. Dezember 2026. Deutsche Fassung von [CHANGES-FROM-STOCK.md](CHANGES-FROM-STOCK.md). „Original“ heißt: Mistrals Gewichte NemoChonk-Nano-95B-A7B-Preview in Mistrals vLLM-Fork (Commit `16916ca`).
+Stand: 28. Dezember 2026. Deutsche Fassung von [CHANGES-FROM-STOCK.md](CHANGES-FROM-STOCK.md). „Original“ heißt: Mistrals Gewichte NemoChonk-Nano-95B-A7B-Preview in Mistrals vLLM-Fork (Commit `16916ca`).
 Die Gewichtsdateien auf der Platte sind Mistrals Originale (SHA-256 aller vier Teile geprüft). Alles Folgende passiert beim Laden oder beim Rechnen.
 
 **In einem Satz:** Wir fahren eine auf 4 und 8 Bit gerundete Fassung des Modells, nicht die Originalgenauigkeit. Das ist die eine große Abweichung, sie kostet messbar Treue, und der größte Teil des Tempos kommt daher. Die Kerne darüber rechnen bis auf Rundung dasselbe.
@@ -23,7 +23,7 @@ Drei Stellen zählen. An keiner haben wir die Genauigkeit auf FP32 angehoben, an
 
 Warum wir die ersten beiden so gelassen haben:
 
-- **Router.** 16-Bit-Gewichte nach FP32 zu wandeln ist exakt und bringt keine neue Information; es geht um die Summe. Das Ergebnis des Routers ist eine Rangliste, und ein kleiner Fehler kann den zehnten und elften Experten vertauschen (Überlegung, nicht gemessen). Der Preis ist bekannt: 176 MB gelesene Bytes je Token (gerechnet) und 36,9 µs je Aufruf, 1,07 ms je Schreibschritt (gemessen). Eine Fassung mit 16-Bit-Gewichten ist als Versuch geplant. Bis sie einen Gütetest bestanden hat, bleibt es bei FP32.
+- **Router.** 16-Bit-Gewichte nach FP32 zu wandeln ist exakt und bringt keine neue Information; es geht um die Summe. Das Ergebnis des Routers ist eine Rangliste, und ein kleiner Fehler kann den zehnten und elften Experten vertauschen (Überlegung, nicht gemessen). Der Preis ist bekannt: 176 MB gelesene Bytes je Token (gerechnet) und 36,9 µs je Aufruf, 1,07 ms je Schreibschritt (gemessen). Ein kleiner vLLM-Kern, der 16-Bit-Gewichte behält und in FP32 summiert, läuft auch auf dem GB10: 13,5 µs je Aufruf bei 3 Zeilen, dort sogar etwas näher am FP64-Ergebnis (Kernprobe, siehe README, „Router“). Bis er im ganzen Modell einen Gütetest bestanden hat, bleibt der heutige Weg.
 - **Delta-Zustand.** Er wird durch das ganze Gespräch weitergetragen, Rundungsfehler könnten sich aufsummieren (Einschätzung). Ein 16-Bit-Zustand sparte 1,0 % je Schritt bei einem Nutzer und 2,5 % bei acht (gerechnet). Nicht genutzt.
 
 Was die 16-Bit-Logits bewirken (gerechnet, grob): Zwischen 16 und 32 hat das 16-Bit-Raster Schritte von 0,125, nahe Kandidaten können also auf denselben Wert fallen; die 4-Bit-Gewichte verrauschen jedes Logit um rund 0,14. Wie viel vom gesamten Güteverlust von hier kommt, ist nicht gemessen.
@@ -80,7 +80,7 @@ Das Rezept lenkt außerdem Experten und Attention auf Kerne, die es auf dem GB10
 
 **Zu den Entwürfen.** Entwürfe sind Vorschläge. Das volle Modell prüft jeden gegen den ganzen Wortschatz; der Bauart nach ändern sie das Tempo, nicht die Verteilung der Antworten.
 
-**Zu „bitgleich“.** Auch ohne unsere Änderungen gibt dieser Server bei Temperatur 0 nicht zweimal denselben Text aus, weil Hummings normaler Modus in wechselnder Reihenfolge summiert. Gleichheit Token für Token lässt sich am ganzen Modell deshalb nicht zeigen. Stattdessen vergleichen wir die Log-Wahrscheinlichkeit jedes geschriebenen Tokens mit dem Wert beim Zurücklesen desselben Textes. Der Abstand blieb im Bereich der älteren Starts: Bei acht Anfragen lag das Mittel über 21.600 Stellen vor der dritten Runde bei 0,052 bis 0,061 und mit ihr bei 0,058 bis 0,059; um mehr als 1 daneben lagen je Start vorher 3 bis 20 Stellen, mit ihr 8 bis 19. Einen seltenen Fehler bei mehreren Anfragen schließt diese Probe nicht aus; eine feinere ist in Arbeit.
+**Zu „bitgleich“.** Auch ohne unsere Änderungen gibt dieser Server bei Temperatur 0 nicht zweimal denselben Text aus, weil Hummings normaler Modus in wechselnder Reihenfolge summiert. Gleichheit Token für Token lässt sich am ganzen Modell deshalb nicht zeigen. Stattdessen vergleichen wir die Log-Wahrscheinlichkeit jedes geschriebenen Tokens mit dem Wert beim Zurücklesen desselben Textes. Der Abstand blieb im Bereich der älteren Starts: Bei acht Anfragen lag das Mittel über 21.600 Stellen vor der dritten Runde bei 0,052 bis 0,061 und mit ihr bei 0,058 bis 0,059; um mehr als 1 daneben lagen je Start vorher 3 bis 20 Stellen, mit ihr 8 bis 19. Eine feinere Probe vom 28. Dezember (144 Texte, 86.400 Stellen) fand keinen Fehler im Schreibweg: Schreiben gegen Lesen wich um 0,052 (eine Anfrage) und 0,058 (acht) ab, zweimaliges Lesen desselben Textes genauso stark. In 14 längeren Texten wich das Schreiben stärker ab als zweimaliges Lesen (0,049 gegen 0,014 und 0,042 gegen 0,022); ob das Original dasselbe zeigt, ist nicht gemessen.
 
 ## 4. Server-Einstellungen, die von Vorgabe oder Rezept abweichen
 
@@ -100,7 +100,7 @@ Ein kleiner Vorschalter entfernt `chat_template`-Felder aus Anfragen, weil der W
 
 ## 5. Alles zusammen
 
-Letzte eingespielte Runde (0002, ein Entwurf ab 6 Anfragen, dichte Zustände) gegen den Stand davor, je zwei Starts:
+Letzte eingespielte Runde (0002, ein Entwurf ab 6 Anfragen, dichte Zustände) gegen den Stand davor, je zwei Starts. **Diese Zahlen sind vorläufig:**
 
 | | vorher | nachher |
 |---|---|---|

@@ -1,0 +1,16 @@
+Geraet NVIDIA GB10 (12, 1) 2.14.0+cu132
+{'w_decay_beta': (32, [(96, 3072)]), 'gate': (29, [(512, 3072)])}
+w_decay_beta    1 Zeilen:    5.7 ->    8.7 us je Aufruf, Abstand zu FP64 9.49e-04 -> 9.49e-04, erster Aufruf 0.4 s
+w_decay_beta    2 Zeilen:   12.9 ->    8.7 us je Aufruf, Abstand zu FP64 9.17e-04 -> 9.17e-04, erster Aufruf 0.1 s
+w_decay_beta    3 Zeilen:   13.0 ->    8.7 us je Aufruf, Abstand zu FP64 9.23e-04 -> 9.23e-04, erster Aufruf 0.1 s
+w_decay_beta    6 Zeilen:   13.0 ->    8.9 us je Aufruf, Abstand zu FP64 9.48e-04 -> 9.48e-04, erster Aufruf 0.2 s
+w_decay_beta    8 Zeilen:    7.9 ->    8.8 us je Aufruf, Abstand zu FP64 1.49e-03 -> 9.41e-04, erster Aufruf 0.0 s
+w_decay_beta   16 Zeilen:    7.7 ->    8.8 us je Aufruf, Abstand zu FP64 1.43e-03 -> 8.83e-04, erster Aufruf 0.0 s
+w_decay_beta   24 Zeilen:    8.2 ->   11.2 us je Aufruf, Abstand zu FP64 9.16e-04 -> 9.16e-04, erster Aufruf 0.0 s
+gate            1 Zeilen:   29.4 ->   13.5 us je Aufruf, Abstand zu FP64 8.60e-08 -> 7.60e-08, erster Aufruf 0.1 s
+gate            2 Zeilen:   35.6 ->   13.5 us je Aufruf, Abstand zu FP64 9.73e-08 -> 7.68e-08, erster Aufruf 0.1 s
+gate            3 Zeilen:   36.9 ->   13.5 us je Aufruf, Abstand zu FP64 9.68e-08 -> 7.65e-08, erster Aufruf 0.1 s
+gate            6 Zeilen:   34.6 ->   26.9 us je Aufruf, Abstand zu FP64 9.79e-08 -> 1.31e-07, erster Aufruf 0.2 s
+gate            8 Zeilen:   37.7 ->   26.9 us je Aufruf, Abstand zu FP64 9.74e-08 -> 1.30e-07, erster Aufruf 0.0 s
+gate           16 Zeilen:   37.9 ->   26.9 us je Aufruf, Abstand zu FP64 9.76e-08 -> 1.30e-07, erster Aufruf 0.0 s
+gate           24 Zeilen:   62.4 ->   45.1 us je Aufruf, Abstand zu FP64 1.25e-07 -> 1.31e-07, erster Aufruf 0.0 s

@@ -1,6 +1,6 @@
 # What we changed in the model and the server, and why
 
-State: 27 December 2026. "Stock" means Mistral's checkpoint NemoChonk-Nano-95B-A7B-Preview in Mistral's vLLM fork (commit `16916ca`).
+State: 28 December 2026. "Stock" means Mistral's checkpoint NemoChonk-Nano-95B-A7B-Preview in Mistral's vLLM fork (commit `16916ca`).
 The weight files on disk are Mistral's originals (SHA-256 of all four shards checked). Everything below happens while loading or while computing.
 
 **In one sentence:** we run a 4-bit/8-bit version of the model, not the original precision. That is the one large deviation, it costs
@@ -24,7 +24,7 @@ Three places matter. In none of them did we raise the precision to FP32, and in 
 
 Why we left the first two alone:
 
-- **Router.** Converting 16-bit weights to FP32 is exact, so it adds no information; the point is the sum. The router's result is a ranking, and a small error can swap the tenth and eleventh expert (reasoning, not measured). The price is known: 176 MB of reads per token (calculated) and 36.9 µs per call, 1.07 ms per decoding step (measured). A version with 16-bit weights is planned as an experiment. Until it has passed a quality test, FP32 stays.
+- **Router.** Converting 16-bit weights to FP32 is exact, so it adds no information; the point is the sum. The router's result is a ranking, and a small error can swap the tenth and eleventh expert (reasoning, not measured). The price is known: 176 MB of reads per token (calculated) and 36.9 µs per call, 1.07 ms per decoding step (measured). A small vLLM kernel that keeps 16-bit weights and sums in FP32 does run on GB10: 13.5 µs per call at 3 rows, and there even slightly closer to the FP64 result (kernel test, see README, "Router"). Until it has passed a quality test in the whole model, today's way stays.
 - **Delta state.** It is carried through the whole conversation, so rounding errors could accumulate (estimate). A 16-bit state would save 1.0 % per step for one user and 2.5 % for eight (calculated). Not used.
 
 What the 16-bit logits do (calculated, rough): between 16 and 32 the 16-bit grid has steps of 0.125, so close candidates can land on the same value; the 4-bit weights add noise of about 0.14 per logit. How much of the total quality loss comes from here is not measured.
@@ -81,7 +81,7 @@ The recipe also routes the expert and attention code to kernels that exist on GB
 
 **About drafts.** Drafts are proposals. The full model checks each one against the whole vocabulary, so by design they change speed, not the distribution of answers.
 
-**About "identical".** Even without our changes, this server does not return the same text twice at temperature 0, because Humming's normal mode sums in varying order. Token-by-token equality therefore cannot be shown for the whole model. Instead we compare the log probability of each written token with the value obtained when the same text is read back. The distance stayed inside the range of the older starts: with eight requests the mean over 21,600 positions was 0.052 to 0.061 before round 3 and 0.058 to 0.059 with it; 3 to 20 positions per start were off by more than 1 before, 8 to 19 with it. A rare error with several requests at once cannot be excluded by this test; a finer one is under way.
+**About "identical".** Even without our changes, this server does not return the same text twice at temperature 0, because Humming's normal mode sums in varying order. Token-by-token equality therefore cannot be shown for the whole model. Instead we compare the log probability of each written token with the value obtained when the same text is read back. The distance stayed inside the range of the older starts: with eight requests the mean over 21,600 positions was 0.052 to 0.061 before round 3 and 0.058 to 0.059 with it; 3 to 20 positions per start were off by more than 1 before, 8 to 19 with it. A finer test on 28 December (144 texts, 86,400 positions) found no error in the write path: writing against reading differed by 0.052 (one request) and 0.058 (eight), reading the same text twice by just as much. In 14 longer texts writing differed more than two readings did (0.049 against 0.014, and 0.042 against 0.022); whether stock shows the same has not been measured.
 
 ## 4. Server settings that differ from the defaults or from the recipe
 
@@ -101,7 +101,7 @@ A small proxy in front of the server removes `chat_template` fields from request
 
 ## 5. Everything together
 
-Last deployed round (0002, one draft from 6 requests, dense states) against the state before it, two starts each:
+Last deployed round (0002, one draft from 6 requests, dense states) against the state before it, two starts each. **These numbers are provisional:**
 
 | | before | after |
 |---|---|---|

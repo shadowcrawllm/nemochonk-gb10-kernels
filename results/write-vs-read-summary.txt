@@ -1,0 +1,18 @@
+== einzeln: 36 Texte, 21600 Stellen, ohne Strom 0, Ende-Token in 13 Texten
+  A  Schreiben gegen Lesen (vier zugleich): Mittel 0.0520, 99-%-Wert 0.417, groesste 1.363, ueber 1.0: 7 (0.32 je 1.000)
+     Lesen gegen Lesen (zugleich gegen allein): Mittel 0.0515, 99-%-Wert 0.401, groesste 1.352, ueber 1.0: 7 (0.32 je 1.000)
+     Schreiben gegen Lesen allein:              Mittel 0.0527, 99-%-Wert 0.398, groesste 1.390, ueber 1.0: 9
+== zu_acht: 108 Texte, 64800 Stellen, ohne Strom 0, Ende-Token in 38 Texten
+  A  Schreiben gegen Lesen (vier zugleich): Mittel 0.0579, 99-%-Wert 0.426, groesste 8.028, ueber 1.0: 44 (0.68 je 1.000)
+     Lesen gegen Lesen (zugleich gegen allein): Mittel 0.0581, 99-%-Wert 0.424, groesste 6.265, ueber 1.0: 47 (0.73 je 1.000)
+     Schreiben gegen Lesen allein:              Mittel 0.0576, 99-%-Wert 0.415, groesste 4.921, ueber 1.0: 38
+== einzeln gegen zu acht, nur Texte mit gleichem Samen
+== einzeln: 2 Texte, 6000 Stellen, ohne Strom 0, Ende-Token in 1 Texten
+  A  Schreiben gegen Lesen (vier zugleich): Mittel 0.0492, 99-%-Wert 0.283, groesste 0.810, ueber 1.0: 0 (0.00 je 1.000)
+     Lesen gegen Lesen (zugleich gegen allein): Mittel 0.0143, 99-%-Wert 0.159, groesste 0.446, ueber 1.0: 0 (0.00 je 1.000)
+     Schreiben gegen Lesen allein:              Mittel 0.0490, 99-%-Wert 0.275, groesste 0.810, ueber 1.0: 0
+== zu_acht: 12 Texte, 36000 Stellen, ohne Strom 0, Ende-Token in 12 Texten
+  A  Schreiben gegen Lesen (vier zugleich): Mittel 0.0416, 99-%-Wert 0.375, groesste 5.227, ueber 1.0: 14 (0.39 je 1.000)
+     Lesen gegen Lesen (zugleich gegen allein): Mittel 0.0216, 99-%-Wert 0.269, groesste 6.017, ueber 1.0: 12 (0.33 je 1.000)
+     Schreiben gegen Lesen allein:              Mittel 0.0417, 99-%-Wert 0.376, groesste 5.215, ueber 1.0: 13
+== einzeln gegen zu acht, nur Texte mit gleichem Samen

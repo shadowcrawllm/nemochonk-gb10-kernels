@@ -4,24 +4,140 @@ Patches and GPU kernels that make **Mistral 5 Nano** (NemoChonk-Nano-95B-A7B-Pre
 ASUS Ascent GX10 and relatives), with a full account of what differs from Mistral's original.
 
 **Read this first: [What we changed in the model and the server, and why](CHANGES-FROM-STOCK.md)**
-([deutsch](AENDERUNGEN-GEGENUEBER-ORIGINAL.md)). Short version: the weights are rounded to 4 and 8 bit at load, which is measurably less
+([deutsch](AENDERUNGEN-GEGENUEBER-ORIGINAL.md)). This README in German: [README.de.md](README.de.md). Short version: the weights are rounded to 4 and 8 bit at load, which is measurably less
 faithful than stock. The kernels on top compute the same up to rounding.
 
 Built on other people's work: Mistral's [vLLM fork](https://github.com/mistral/Mistral5-NemoChonk-Preview), the
 [E32 recipe by tonyd2wild](https://github.com/tonyd2wild/Mistral5-NemoChonk-Nano-DGX-Spark) and the Delta layer kernels of
 [0x666c6f](https://github.com/0x666c6f/Mistral5-NemoChonk-Preview). Details in [NOTICE](NOTICE).
 
-## Results in brief
+## Results per lever
 
-| | value | measured |
+State: 28 December 2026, 00:15 CET. **Every number is one of four kinds:** *measured* in the whole model, *kernel test* (measured on one kernel, artificial or real
+weights, no whole model), *calculated*, or *provisional* (measured while other programs were running; a repeat on an idle machine is queued).
+Brackets give the range over server starts. **Gains overlap and must not be added.** "Step" is one decoding step with one user.
+Classes: *identical* = same bits, *rounding* = same formula, other order of sums, *approximation* = coarser calculation, *scheduling* = other
+timing only, *drafts* = changes only proposals that the full model checks.
+
+### In use
+
+| Lever | What it is | Result | Kind | Class |
+|---|---|---|---|---|
+| 4-bit weights, recipe E32 (0001) | large tables rounded to 4 bit at load | 1 user 22.5 → 66.9 tokens/s, 8 users 120.6 → 218.8, together with 0005 to 0007 | measured, 2 starts each | **approximation** (KL 0.0276 against 0.0047 for stock with itself) |
+| Zero-skipping expert kernel (0006) | 74 to 91 % of the inputs to the second expert table are exactly zero (counted in six layers); their columns are not read | 1 user +11.5 % (second series: +5.8 %), 8 users +21.2 % | measured, 2 starts each | identical to Humming's reproducible mode |
+| **Search kernel with 4 heads (0008)** | see "Search head" below | 410,000 tokens cold: 166.4–169.9 → 132.8–135.4 s | measured, 3 runs each | identical values |
+| Search padded to 16 instead of 32 heads (0007) | first step towards 0008 | 410,000 tokens cold −5.3 %, 16,400 new tokens −10.5 %; 98,000 tokens no difference | measured, 2 starts each | same formula |
+| Experts on a side stream (0009) | experts run beside attention instead of after it | step 24.56 → 22.39 ms, 1 user +11 %, 8 users equal | measured, 2 starts each | scheduling |
+| Two drafts instead of three | fewer checked tokens per step | 1 user +10.7 % (95 % interval +5.7 to +16.0), 8 users +8.3 % (+3.7 to +13.1) | measured, 14 starts | drafts |
+| Short draft head (0005) | drafts choose among 49,152 tokens | 1 user +9.9 % (+5.5 to +14.3); 8 users +2.2 % (−1.5 to +6.1), not proven | measured, 14 starts | drafts |
+| One draft from 6 requests | drafts pay off less when many requests run | 8 users 219.1 (218.3–219.6) → 233.4 tokens/s (232.4–235.2) | measured, 3 starts each | drafts |
+| Delta layer, reading (0002) | merged preparation, no copies | 82,000 tokens cold 25.57 (25.49–25.65) → 23.22 s (23.16–23.27) | measured, 3 starts each | identical |
+| Delta layer, writing (0002) | small kernels merged | step 24.51 (24.42–24.70) → 23.42 ms (23.36–23.51); beside the side stream no gain left for 1 user | measured, 6 starts each | rounding |
+| Last three together, with dense states | round 3 as deployed | 8 users 217.4 → 244.8 tokens/s, 24,500 tokens cold 7.31 → 6.67 s, 330,000 tokens unclear | **provisional**, 2 starts each | rounding |
+| Draft layer fills only its cache while reading (0010) | skipped drafts would never be read | 330,000 tokens cold 130.7 / 132.6 → 126.2 / 125.5 s | measured, 2 starts each | scheduling |
+| Parser tables built once (0004) | server code | first token 0.288 (0.287–0.290) → 0.101 s (0.101–0.102) | measured, 3 starts each | identical |
+| Long prompts throttled | reading only every third step while others write | four chats 3.8 (3.2–4.1) → 7.9 tokens/s (7.8–8.1), the long prompt 47.6 → 50.0 s | measured, 4 runs each | scheduling |
+| KV cache fixed at 16 GiB | memory | about 8 GiB more free, no speed | measured | – |
+
+### Search head
+
+The sparse attention first searches all earlier tokens and keeps the best 2,048. In long conversations this dominates: with 16,400 new tokens after
+410,000 cached ones, scoring took 31.3 % and selection 19.5 % of GPU time (measured).
+
+- **Finding:** the model has 4 search heads. The library kernel only exists for 32 or more, so 28 of 32 computed heads were zeros, and the full score table was written to memory and read back.
+- **What we built:** our own kernel for 4 heads. From 1,024 rows on it never writes the table: it samples about 2 % of the keys, derives a threshold per row, stores only hits above it, and recomputes the few rows where that was not enough.
+- **Kernel test**, scoring and selection per 1,000 rows, against the 16-head version:
+
+  | Keys, rows | 16 heads | own kernel | share |
+  |---|---|---|---|
+  | 98,000, 3,072 | 10.3 ms | 7.3 ms | 71 % |
+  | 98,000, 8,064 | 5.8 ms | 2.2 ms | 38 % |
+  | 410,000, 1,024 | 27.5 ms | 15.9 ms | 58 % |
+  | 410,000, 3,072 | 27.8 ms | 5.8 ms | 21 % |
+  | 410,000, 8,064 | 27.2 ms | 6.5 ms | 24 % |
+  | 850,000, 3,072 | 207 ms | 11.1 ms | 5 % |
+
+- All values were identical in every case tested. With only 320 rows the version without a table is slower (178 %), so short pieces use a second version that keeps it (44 to 61 %).
+- **Used** from 65,536 keys on. Below that the library's way runs. The kernel serves reading, not writing.
+- **Next candidates:** starting at 16,384 keys (calculated: reading −2 to −4 % at 25,000 to 82,000 tokens). A two-stage *approximate* search found 99.1 % of the true hits in the median and 96.9 % in the worst row, reading 37 % of the bytes (counted on one layer and one text at about 70,000 tokens). It needs a quality test.
+- **Ruled out:** a two-stage *exact* search saves at most 28 % of the bytes even in the best case (counted). Sharing the hit list between neighbouring tokens fails because they share only 36 % of it (counted on one uniform text).
+
+### Router
+
+**Yes, there is a way to improve it, and it is not in use yet.** The router picks 10 of 512 experts in 28 layers. Mistral's fork demands FP32 sums. vLLM has a small kernel that keeps
+the 16-bit weights and sums in FP32, but enables it only for Hopper and datacenter Blackwell. On GB10 the slow general path runs, with FP32 weights: twice the bytes for no extra information.
+
+We ran that small kernel on GB10 with the real router weights (kernel test):
+
+| Rows | today | small kernel | distance to FP64, today → small kernel |
+|---|---|---|---|
+| 1 | 29.4 µs | 13.5 µs | 8.6e-8 → 7.6e-8 |
+| 2 | 35.6 µs | 13.5 µs | 9.7e-8 → 7.7e-8 |
+| 3 (1 user, 2 drafts) | 36.9 µs | 13.5 µs | 9.7e-8 → 7.7e-8 |
+| 6 | 34.6 µs | 26.9 µs | 9.8e-8 → 1.3e-7 |
+| 16 | 37.9 µs | 26.9 µs | 9.8e-8 → 1.3e-7 |
+| 24 | 62.4 µs | 45.1 µs | 1.25e-7 → 1.31e-7 |
+
+- With one user it is about 2.7 times as fast and even slightly closer to the exact result. From 6 rows on it is slightly further away.
+- Used for the decay table of the Delta layers as well (13.0 → 8.7 µs at 3 rows), it could save about 0.8 ms per step, 3.5 % (**calculated**). Part of that may not show, because the router already runs on the side stream.
+- Class: rounding. In a near tie, a different expert can be picked. That is why it needs a quality test. Kernel test and 12 server starts are queued.
+- **Did not work:** skipping the padding to 512 rows (our switch sat in a code path for several GPUs and did nothing; the gain we first saw was noise). **Ruled out by calculation:** 8-bit router weights (at most 0.2 ms, changes the choice), the router on the CPU (about 4 ms), placing experts that are often chosen together side by side (the read rate does not depend on it: 227 GB/s in 109 pieces, 222 GB/s in 63).
+
+### Tested, not in use
+
+| Lever | Result | Kind | Class | Status |
+|---|---|---|---|---|
+| Bug fix in the draft layer (0011) | tokens per step +5.0 % (1 request), +4.5 % (3), +3.9 % (8), in every pair of starts; tokens/s about +2 % **provisional** | measured, 3 starts each | drafts | next round |
+| Grammar without messages (0012) | 15.1 → 0.2 ms at 102 messages, 54.5 → 0.2 ms at 382 | measured on the CPU | identical, 192 of 192 request shapes | next round |
+| Long drafts from the conversation so far | editing a file +35 % (+31 to +42), 8 users +12 % (+10 to +15); prose −0.8 %, thinking −1.8 %, tool calls −2.1 %; cache −10 % | measured, 6 starts | drafts | missed our rule set beforehand; improved version queued |
+| Reading kernels from konnosena/nemochonk-gb10-engine | at 8,064 tokens: Delta layer −67 %, attention −37 to −50 %, search below 64,500 keys −57 to −75 % | kernel test | rounding, same distance to FP64 | whole-model test queued |
+| Both expert tables in one kernel, for reading | 1,146 tokens and more: −24 to −34 % | kernel test, artificial tables | rounding, 99.9 % or more identical | queued |
+| Denser weights (trellis, 4.1 instead of 4.6 bit) | largest table 142.9 (140–152) → 131.0 µs (130–134) at 3 rows; at 6 rows no gain | kernel test | **approximation** | quality not measured |
+| Zero-skip without the matrix unit | from 6 rows 6 to 11 % faster; at 1 and 3 rows no gain | kernel test | rounding, 99.97 % identical | next version in work |
+| Prefetching weights into the cache | chain of one block 10 to 13 % shorter | kernel test | identical by design | fails at start in the whole model, cause being searched |
+| Reading steps of 16,384 tokens | 82,000 tokens −2 % | measured, 3 starts | rounding | to be repeated |
+
+### Drafts: calculated only, nothing measured
+
+| Idea | Calculated |
+|---|---|
+| Scale groups of 64 instead of 32 in the 4-bit tables | step −2.2 to −3.3 %, less accurate |
+| Search while other requests run: share keys in the cache | step −8 to −9 % at 300,000 tokens with one other request, alone nothing |
+| Delta state in 16 instead of 32 bit | 1.0 % (1 user), 2.5 % (8 users), errors may accumulate |
+| Router head merged into two kernels | 0.7 to 0.9 ms against today, at most 0.15 ms beyond the small router kernel |
+| Fixed window instead of search in the draft layer | at most 1.6 % at 300,000 tokens |
+
+### Did not work
+
+| Tried | What happened | Kind |
 |---|---|---|
-| decoding step, 1 user | 22.25 ms | mean of 2 starts |
-| 8 users together | 244.8 tokens/s | mean of 2 starts |
-| reading 82,000 tokens cold | 22.7 s | 2 starts, other programs active in one |
-| KL to stock | 0.0276 (stock against itself: 0.0047) | E32 weights, before our kernels |
+| Large memory pages | step 24.55 ms, base 24.67: no difference | measured, 2 starts |
+| Reading steps of 4,096 tokens | 82,000 tokens 27.0 instead of 25.6 s | measured, 3 starts |
+| Lower temperature, `min_p`, `top_p` | temperature 1.0 alone: 176 of 180 right, 3 endless loops. With `min_p` 0.02: 168 and 15. `top_p` 0.95: 170 and 12. Temperature 0.7: 163 and 24 | measured |
+| Dropping earlier reasoning text from the conversation | 10.6 % more time, because the model wrote more; tasks were too easy to judge quality | measured, 6 pairs |
+| Both expert tables in one kernel, for writing | identical, but 100 to 180 % of today's time | kernel test |
+| Zero-skip that also skips the arithmetic of empty groups | 4 to 17 % **slower** at 1 and 3 rows | kernel test |
+| Own merged Delta kernel | +1.2 % (−2.3 to +4.9), not proven; replaced by the one from 0x666c6f | measured, 14 starts |
+| Merging or factorising weight tables | the tables have full rank; where it would pay off, 13 to 36 % of the result is missing | counted |
+| Zero-skip for shared experts | all rows share one table, 95 % of the columns are needed at 24 rows | calculated |
 
-There is no single series that compares stock with the final state. All numbers with range and origin: [CHANGES-FROM-STOCK.md](CHANGES-FROM-STOCK.md),
-raw summaries in [results/](results/README.md).
+### Do our kernels compute the right thing?
+
+The server does not repeat itself bit for bit, with or without our changes. So we let it write texts and read them back (state after round 3), and compared the
+log probability of every token. For scale, we also read the same texts twice.
+
+| Texts | writing against reading | reading against reading |
+|---|---|---|
+| 36 short, one request (21,600 positions) | 0.052 | 0.052 |
+| 108 short, eight requests (64,800) | 0.058 | 0.058 |
+| 2 long, one request (6,000) | 0.049 | 0.014 |
+| 12 long, eight requests (36,000) | 0.042 | 0.022 |
+
+(measured, mean difference.) In short texts writing adds nothing visible. **In long texts writing and reading differ two to three times as much as two readings do.** Both use different
+kernels, so some difference is expected; whether stock shows the same has not been measured. After a large deviation, 2 of the 144 short requests stayed further off, none of the 14 long ones.
+
+There is no single series yet that compares stock with the final state. Every deviation from stock in detail: [CHANGES-FROM-STOCK.md](CHANGES-FROM-STOCK.md);
+raw summaries: [results/](results/README.md).
 
 ## Contents
 

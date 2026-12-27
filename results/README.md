@@ -9,5 +9,7 @@ Summaries as our scripts wrote them, in German. All prompts were synthetic or fr
 | `gate-round1.txt` to `gate-round3.txt` | acceptance checks before each deployment, old → new |
 | `gate-round4-first-rule.txt` | the pending patch 0011 against the first rule, **not passed** (see CHANGES-FROM-STOCK.md, section 6) |
 | `kernel-delta-prefill.txt`, `kernel-delta-decode.txt`, `kernel-search-scoring.txt` | kernel tests with artificial inputs |
+| `kernel-router.txt` | small 16-bit kernel for the router (`gate`) and the decay table (`w_decay_beta`) with the real weights, today → new, distance to FP64 |
+| `write-vs-read-summary.txt` | finer test of the write path, 28 December: writing against reading, and reading against reading; first the short texts, then the long ones |
 
 `model-series.txt` contains arms we did not adopt (`grossseiten` large pages, `stapel4k`/`stapel16k` reading steps, `aktivierung`, `temperatur`).
