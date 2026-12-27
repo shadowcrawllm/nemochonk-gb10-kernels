@@ -14,5 +14,5 @@ Against Mistral's vLLM fork at `16916ca8d880553d3fa46e40715654c1b6d2f2c3`. Apply
 | 0008 search-4-heads | `GX_LESEKOPF` ("read head"), `GX_LESEKOPF_AB` (from how many keys), `GX_GRUPPENAUSWAHL_PFAD` (module path) | own |
 | 0009 side-stream | `GX_NEBENSTROM` ("side stream") plus the fork's `VLLM_MISTRAL_ROUTED_MOE_OVERLAP*` | own, on the fork's mechanism |
 | 0010 draft-cache-only | `GX_MTP_NUR_CACHE` ("MTP cache only") | own |
-| pending/0011 mtp-shortcut-norm | none, bug fix | own, after vLLM #75718 |
-| pending/0012 grammar-no-messages | none | own, after vLLM #75904 |
+| 0011 mtp-shortcut-norm | none, bug fix | own, after vLLM #75718 |
+| 0012 grammar-no-messages | none | own, after vLLM #75904 |

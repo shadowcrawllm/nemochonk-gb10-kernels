@@ -12,7 +12,7 @@ Was neu ist: [CHANGELOG.md](CHANGELOG.md). Das Repo wird laufend gepflegt, je Er
 
 ## Ergebnisse je Hebel
 
-Stand: 28. Dezember 2026, 00:15 Uhr. **Jede Zahl gehört zu einer von vier Arten:** *gemessen* am ganzen Modell, *Kernprobe* (an einem einzelnen Kern gemessen, mit künstlichen oder echten Gewichten, ohne ganzes Modell), *gerechnet* oder *vorläufig* (gemessen, während andere Programme liefen; die Wiederholung bei stillem Rechner ist eingereiht).
+Stand: 28. Dezember 2026, 00:30 Uhr, nach der vierten Runde. **Jede Zahl gehört zu einer von vier Arten:** *gemessen* am ganzen Modell, *Kernprobe* (an einem einzelnen Kern gemessen, mit künstlichen oder echten Gewichten, ohne ganzes Modell), *gerechnet* oder *vorläufig* (gemessen, während andere Programme liefen; die Wiederholung bei stillem Rechner ist eingereiht).
 Klammern zeigen die Spanne über die Serverstarts. **Gewinne überlappen sich und dürfen nicht addiert werden.** „Schritt“ ist ein Schreibschritt bei einem Nutzer.
 Klassen: *bitgleich* = gleiche Bits, *Rundung* = gleiche Formel, andere Reihenfolge der Summen, *Näherung* = gröbere Rechnung, *Ablauf* = nur anderer Zeitpunkt, *Entwürfe* = ändert nur Vorschläge, die das volle Modell prüft.
 
@@ -31,6 +31,8 @@ Klassen: *bitgleich* = gleiche Bits, *Rundung* = gleiche Formel, andere Reihenfo
 | Delta-Schicht, Lesen (0002) | verschmolzene Vorbereitung, keine Kopien | 82.000 Tokens kalt 25,57 (25,49–25,65) → 23,22 s (23,16–23,27) | gemessen, je 3 Starts | bitgleich |
 | Delta-Schicht, Schreiben (0002) | kleine Kerne verschmolzen | Schritt 24,51 (24,42–24,70) → 23,42 ms (23,36–23,51); neben dem zweiten Strom bei 1 Nutzer kein Gewinn mehr | gemessen, je 6 Starts | Rundung |
 | Die letzten drei zusammen, mit dichten Zuständen | dritte Runde, wie eingespielt | 8 Nutzer 217,4 → 244,8 Tokens/s, 24.500 Tokens kalt 7,31 → 6,67 s, 330.000 Tokens unklar | **vorläufig**, je 2 Starts | Rundung |
+| Fehlerbehebung in der Entwurfsschicht (0011) | sie las den Stand nach statt vor der Attention (derselbe Fehler wie vLLM #75718) | Tokens je Schritt +5,0 % (1 Anfrage), +4,5 % (3), +3,9 % (8), in jedem Startpaar; Tokens/s +2 bis +3 % **vorläufig** | gemessen, je 3 Starts | Entwürfe |
+| Grammatik ohne Nachrichten (0012) | der Server gibt nicht mehr das ganze Gespräch aus, um eine Grammatik zu bauen, die es nie liest | 15,1 → 0,2 ms bei 102 Nachrichten, 54,5 → 0,2 ms bei 382 | gemessen auf der CPU | gleich in 192 von 192 Anfrageformen |
 | Entwurfsschicht füllt beim Lesen nur ihren Cache (0010) | die ausgelassenen Entwürfe würde niemand lesen | 330.000 Tokens kalt 130,7 / 132,6 → 126,2 / 125,5 s | gemessen, je 2 Starts | Ablauf |
 | Parser-Tabellen einmal gebaut (0004) | Server-Code | erstes Token 0,288 (0,287–0,290) → 0,101 s (0,101–0,102) | gemessen, je 3 Starts | bitgleich |
 | Lange Prompts gedrosselt | gelesen wird nur jeden dritten Schritt, solange andere schreiben | vier Chats 3,8 (3,2–4,1) → 7,9 Tokens/s (7,8–8,1), der lange Prompt 47,6 → 50,0 s | gemessen, je 4 Durchgänge | Ablauf |
@@ -82,8 +84,6 @@ Wir haben diesen kleinen Kern auf dem GB10 mit den echten Router-Gewichten laufe
 
 | Hebel | Ergebnis | Art | Klasse | Stand |
 |---|---|---|---|---|
-| Fehlerbehebung in der Entwurfsschicht (0011) | Tokens je Schritt +5,0 % (1 Anfrage), +4,5 % (3), +3,9 % (8), in jedem Startpaar; Tokens/s rund +2 % **vorläufig** | gemessen, je 3 Starts | Entwürfe | nächste Runde |
-| Grammatik ohne Nachrichten (0012) | 15,1 → 0,2 ms bei 102 Nachrichten, 54,5 → 0,2 ms bei 382 | gemessen auf der CPU | gleich in 192 von 192 Anfrageformen | nächste Runde |
 | Lange Entwürfe aus dem bisherigen Gespräch | Datei bearbeiten +35 % (+31 bis +42), 8 Nutzer +12 % (+10 bis +15); Prosa −0,8 %, Denken −1,8 %, Werkzeugaufrufe −2,1 %; Cache −10 % | gemessen, 6 Starts | Entwürfe | unsere vorab gesetzte Regel verfehlt; verbesserte Fassung eingereiht |
 | Lese-Kerne aus konnosena/nemochonk-gb10-engine | bei 8.064 Tokens: Delta-Schicht −67 %, Attention −37 bis −50 %, Suche unter 64.500 Schlüsseln −57 bis −75 % | Kernprobe | Rundung, gleicher Abstand zu FP64 | Messung im ganzen Modell eingereiht |
 | Beide Expertentabellen in einem Kern, beim Lesen | ab 1.146 Tokens −24 bis −34 % | Kernprobe, künstliche Tabellen | Rundung, mindestens 99,9 % bitgleich | eingereiht |

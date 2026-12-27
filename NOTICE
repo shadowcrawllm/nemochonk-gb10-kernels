@@ -26,7 +26,7 @@ patches/0002-delta-layer.diff
 patches/0004-parser-cache.diff
   Own code after the approach of pull request 13 in 0x666c6f/Mistral5-NemoChonk-Preview.
 
-patches/pending/0011-mtp-shortcut-norm.diff, patches/pending/0012-grammar-no-messages.diff
+patches/0011-mtp-shortcut-norm.diff, patches/0012-grammar-no-messages.diff
   Own code after vLLM pull requests 75718 and 75904.
 
 kernels/search_head/bewertung.cu

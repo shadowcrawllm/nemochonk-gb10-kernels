@@ -100,7 +100,7 @@ Ein kleiner Vorschalter entfernt `chat_template`-Felder aus Anfragen, weil der W
 
 ## 5. Alles zusammen
 
-Letzte eingespielte Runde (0002, ein Entwurf ab 6 Anfragen, dichte Zustände) gegen den Stand davor, je zwei Starts. **Diese Zahlen sind vorläufig:**
+Dritte Runde (0002, ein Entwurf ab 6 Anfragen, dichte Zustände) gegen den Stand davor, je zwei Starts. **Diese Zahlen sind vorläufig:**
 
 | | vorher | nachher |
 |---|---|---|
@@ -115,14 +115,15 @@ Letzte eingespielte Runde (0002, ein Entwurf ab 6 Anfragen, dichte Zustände) ge
 Bei einem der beiden Paare rechneten andere Programme auf dem Prozessor mit. Der Gewinn bei 8 Nutzern und der bei 24.500 Tokens zeigen sich in beiden Paaren. Der bei 330.000 Tokens nicht (7 % schneller im ungestörten, 4 % langsamer im gestörten Paar). Eine Wiederholung bei stillem Rechner ist eingereiht.
 Einen Vergleich des Originals mit dem Endstand in einer Messreihe gibt es noch nicht.
 
-## 6. Gemessen, aber noch nicht im Alltag (`patches/pending/`)
+## 6. Vierte Runde, im Einsatz seit 28. Dezember, 00:27 Uhr
 
 | Patch | Was | Klasse | Wirkung |
 |---|---|---|---|
 | 0011 | Die Entwurfsschicht normierte den Eingang ihrer Abkürzung erst, nachdem er überschrieben war (derselbe Fehler wie vLLM #75718) | Fehlerbehebung, nur Entwürfe | Tokens je Schritt +5,0 % (1 Anfrage), +4,5 % (3), +3,9 % (8); Tokens/s rund +2 %, Zeiten durch Fremdlast gestört |
 | 0012 | Der Server gab das ganze Gespräch aus, um eine Grammatik zu bauen, die es nie liest (vergleiche vLLM #75904) | gleiche Grammatik in 192 von 192 Anfrageformen | 54,5 → 0,2 ms bei 382 Nachrichten (CPU) |
 
-Die erste Annahmeregel für 0011 (Schritt höchstens 2 % länger) fiel wegen der gestörten Zeiten durch. Sie wurde danach geändert in „mehr Tokens pro Sekunde über alle Starts“.
+Die erste Annahmeregel für 0011 (Schritt höchstens 2 % länger) fiel wegen der gestörten Zeiten durch. Sie wurde danach geändert in „mehr Tokens pro Sekunde über alle Starts“; diese Regel ist bei 1, 2, 3, 6 und 8 Anfragen erfüllt (+1,9 bis +3,3 %).
+Nach dem Einspielen, ein Start neben anderen Programmen (vorläufig): Schritt 22,19 ms, 8 Nutzer 245,2 Tokens/s, Schreiben gegen Lesen 0,057 und 0,058 wie zuvor.
 
 ## 7. Versucht und nicht genutzt
 

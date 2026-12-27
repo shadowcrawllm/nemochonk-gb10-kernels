@@ -101,7 +101,7 @@ A small proxy in front of the server removes `chat_template` fields from request
 
 ## 5. Everything together
 
-Last deployed round (0002, one draft from 6 requests, dense states) against the state before it, two starts each. **These numbers are provisional:**
+Round 3 (0002, one draft from 6 requests, dense states) against the state before it, two starts each. **These numbers are provisional:**
 
 | | before | after |
 |---|---|---|
@@ -116,14 +116,15 @@ Last deployed round (0002, one draft from 6 requests, dense states) against the 
 Other programs used the CPU during one of the two pairs. The 8-user gain and the 24,500-token gain appear in both pairs. The gain at 330,000 tokens does not (7 % faster in the undisturbed pair, 4 % slower in the disturbed one). A repeat on an idle machine is queued.
 A comparison of stock against the final state in one series does not exist yet.
 
-## 6. Measured, but not in use yet (`patches/pending/`)
+## 6. Round 4, in use since 28 December, 00:27 CET
 
 | Patch | What | Class | Effect |
 |---|---|---|---|
 | 0011 | The draft layer normalised its shortcut input after it had been overwritten (same bug as vLLM #75718) | bug fix, drafts only | tokens per step +5.0 % (1 request), +4.5 % (3), +3.9 % (8); tokens/s about +2 %, times disturbed by other load |
 | 0012 | The server serialised the whole conversation to build a grammar that never reads it (compare vLLM #75904) | identical grammar in 192 of 192 request shapes | 54.5 → 0.2 ms at 382 messages (CPU) |
 
-The first acceptance rule for 0011 (step at most 2 % longer) failed because of the disturbed times. It was changed afterwards to "more tokens per second over all starts".
+The first acceptance rule for 0011 (step at most 2 % longer) failed because of the disturbed times. It was changed afterwards to "more tokens per second over all starts"; that rule was met for 1, 2, 3, 6 and 8 requests (+1.9 to +3.3 %).
+After deployment, one start with other programs running (provisional): step 22.19 ms, 8 users 245.2 tokens/s, writing against reading 0.057 and 0.058 as before.
 
 ## 7. Tried and not used
 

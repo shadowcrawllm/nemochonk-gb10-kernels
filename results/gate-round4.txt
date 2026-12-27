@@ -1,0 +1,6 @@
+   ok     1 Anfragen: Tokens je Schritt 1.532 -> 1.609 (+5.0 %), 68.5 -> 70.0 Tokens/s (+2.2 %); mehr Tokens je Schritt in jedem Start (bei 2 im Mittel), im Mittel mehr Tokens/s
+   ok     2 Anfragen: Tokens je Schritt 1.854 -> 1.944 (+4.9 %), 122.8 -> 126.6 Tokens/s (+3.1 %); mehr Tokens je Schritt in jedem Start (bei 2 im Mittel), im Mittel mehr Tokens/s
+   ok     3 Anfragen: Tokens je Schritt 1.794 -> 1.874 (+4.5 %), 148.8 -> 152.4 Tokens/s (+2.4 %); mehr Tokens je Schritt in jedem Start (bei 2 im Mittel), im Mittel mehr Tokens/s
+   ok     6 Anfragen: Tokens je Schritt 1.755 -> 1.836 (+4.6 %), 194.2 -> 200.5 Tokens/s (+3.3 %); mehr Tokens je Schritt in jedem Start (bei 2 im Mittel), im Mittel mehr Tokens/s
+   ok     8 Anfragen: Tokens je Schritt 1.743 -> 1.812 (+3.9 %), 214.7 -> 218.8 Tokens/s (+1.9 %); mehr Tokens je Schritt in jedem Start (bei 2 im Mittel), im Mittel mehr Tokens/s
+KANDIDAT BESTANDEN

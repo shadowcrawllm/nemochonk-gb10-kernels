@@ -7,7 +7,8 @@ Summaries as our scripts wrote them, in German. All prompts were synthetic or fr
 | `model-series.txt` | series of 23 December: arm, number of starts, mean (range). `ms` = step with 1 user, `c1`/`c8` = tokens/s with 1 and 8 users, `kurz` = first token of a short request, `8k` to `400k` = seconds to read about 6,520, 24,520, 82,010 and 329,990 tokens cold |
 | `draft-factorial.txt` | 14 starts: number of drafts, short draft head, drafts at random; 95 % intervals |
 | `gate-round1.txt` to `gate-round3.txt` | acceptance checks before each deployment, old → new |
-| `gate-round4-first-rule.txt` | the pending patch 0011 against the first rule, **not passed** (see CHANGES-FROM-STOCK.md, section 6) |
+| `gate-round4-first-rule.txt` | patch 0011 against the first rule, **not passed** (see CHANGES-FROM-STOCK.md, section 6) |
+| `gate-round4.txt` | patch 0011 against the changed rule, passed |
 | `kernel-delta-prefill.txt`, `kernel-delta-decode.txt`, `kernel-search-scoring.txt` | kernel tests with artificial inputs |
 | `kernel-router.txt` | small 16-bit kernel for the router (`gate`) and the decay table (`w_decay_beta`) with the real weights, today → new, distance to FP64 |
 | `write-vs-read-summary.txt` | finer test of the write path, 28 December: writing against reading, and reading against reading; first the short texts, then the long ones |

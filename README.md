@@ -15,7 +15,7 @@ What is new: [CHANGELOG.md](CHANGELOG.md). This repository is updated as we lear
 
 ## Results per lever
 
-State: 28 December 2026, 00:15 CET. **Every number is one of four kinds:** *measured* in the whole model, *kernel test* (measured on one kernel, artificial or real
+State: 28 December 2026, 00:30 CET, after round 4. **Every number is one of four kinds:** *measured* in the whole model, *kernel test* (measured on one kernel, artificial or real
 weights, no whole model), *calculated*, or *provisional* (measured while other programs were running; a repeat on an idle machine is queued).
 Brackets give the range over server starts. **Gains overlap and must not be added.** "Step" is one decoding step with one user.
 Classes: *identical* = same bits, *rounding* = same formula, other order of sums, *approximation* = coarser calculation, *scheduling* = other
@@ -36,6 +36,8 @@ timing only, *drafts* = changes only proposals that the full model checks.
 | Delta layer, reading (0002) | merged preparation, no copies | 82,000 tokens cold 25.57 (25.49–25.65) → 23.22 s (23.16–23.27) | measured, 3 starts each | identical |
 | Delta layer, writing (0002) | small kernels merged | step 24.51 (24.42–24.70) → 23.42 ms (23.36–23.51); beside the side stream no gain left for 1 user | measured, 6 starts each | rounding |
 | Last three together, with dense states | round 3 as deployed | 8 users 217.4 → 244.8 tokens/s, 24,500 tokens cold 7.31 → 6.67 s, 330,000 tokens unclear | **provisional**, 2 starts each | rounding |
+| Bug fix in the draft layer (0011) | it read the state after attention instead of before (same bug as vLLM #75718) | tokens per step +5.0 % (1 request), +4.5 % (3), +3.9 % (8), in every pair of starts; tokens/s +2 to +3 % **provisional** | measured, 3 starts each | drafts |
+| Grammar without messages (0012) | the server no longer writes out the whole conversation to build a grammar that never reads it | 15.1 → 0.2 ms at 102 messages, 54.5 → 0.2 ms at 382 | measured on the CPU | identical, 192 of 192 request shapes |
 | Draft layer fills only its cache while reading (0010) | skipped drafts would never be read | 330,000 tokens cold 130.7 / 132.6 → 126.2 / 125.5 s | measured, 2 starts each | scheduling |
 | Parser tables built once (0004) | server code | first token 0.288 (0.287–0.290) → 0.101 s (0.101–0.102) | measured, 3 starts each | identical |
 | Long prompts throttled | reading only every third step while others write | four chats 3.8 (3.2–4.1) → 7.9 tokens/s (7.8–8.1), the long prompt 47.6 → 50.0 s | measured, 4 runs each | scheduling |
@@ -89,8 +91,6 @@ We ran that small kernel on GB10 with the real router weights (kernel test):
 
 | Lever | Result | Kind | Class | Status |
 |---|---|---|---|---|
-| Bug fix in the draft layer (0011) | tokens per step +5.0 % (1 request), +4.5 % (3), +3.9 % (8), in every pair of starts; tokens/s about +2 % **provisional** | measured, 3 starts each | drafts | next round |
-| Grammar without messages (0012) | 15.1 → 0.2 ms at 102 messages, 54.5 → 0.2 ms at 382 | measured on the CPU | identical, 192 of 192 request shapes | next round |
 | Long drafts from the conversation so far | editing a file +35 % (+31 to +42), 8 users +12 % (+10 to +15); prose −0.8 %, thinking −1.8 %, tool calls −2.1 %; cache −10 % | measured, 6 starts | drafts | missed our rule set beforehand; improved version queued |
 | Reading kernels from konnosena/nemochonk-gb10-engine | at 8,064 tokens: Delta layer −67 %, attention −37 to −50 %, search below 64,500 keys −57 to −75 % | kernel test | rounding, same distance to FP64 | whole-model test queued |
 | Both expert tables in one kernel, for reading | 1,146 tokens and more: −24 to −34 % | kernel test, artificial tables | rounding, 99.9 % or more identical | queued |
@@ -146,7 +146,7 @@ raw summaries: [results/](results/README.md).
 | Path | What |
 |---|---|
 | `patches/` | one patch per change, applied in order; most have a switch, the others are left out by not applying them ([list](patches/README.md)) |
-| `patches/pending/` | measured, not yet in our daily use |
+| `patches/pending/` | for patches that are measured but not yet in daily use; empty at the moment |
 | `kernels/zero_skip/` | expert kernel that skips zero inputs (0006) |
 | `kernels/search_head/` | search kernel with 4 heads (0008) |
 | `config/` | the switches and server flags we run |
@@ -161,7 +161,7 @@ Comments inside the kernels and checks are in German, as are most switch names. 
 Tested with the container image `vllm/vllm-omni:nightly-f6e0087788a977e906200deb77e2605f5a9ca5d1` and Humming 0.1.20 on one GB10.
 
 1. Install the fork with the [E32 recipe](https://github.com/tonyd2wild/Mistral5-NemoChonk-Nano-DGX-Spark) (it already applies 0001).
-2. In the fork's directory: `for p in /path/to/this/repo/patches/000[2-9]*.diff /path/to/this/repo/patches/0010*.diff; do git apply "$p"; done`
+2. In the fork's directory: `for p in /path/to/this/repo/patches/000[2-9]*.diff /path/to/this/repo/patches/001*.diff; do git apply "$p"; done`
 3. Build a token list with `tools/make_draft_ids.py`, or remove the two `GX_MTP_DRAFT_VOCAB` lines from `config/deployed.env`.
 4. Start the container with `--env-file config/deployed.env`, the flags in `config/serve-args.txt`, and these mounts:
    `kernels` → `/kernels`, `config` → `/config`, your token list → `/draft-ids.json`.
