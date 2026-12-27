@@ -11,6 +11,8 @@ Built on other people's work: Mistral's [vLLM fork](https://github.com/mistral/M
 [E32 recipe by tonyd2wild](https://github.com/tonyd2wild/Mistral5-NemoChonk-Nano-DGX-Spark) and the Delta layer kernels of
 [0x666c6f](https://github.com/0x666c6f/Mistral5-NemoChonk-Preview). Details in [NOTICE](NOTICE).
 
+What is new: [CHANGELOG.md](CHANGELOG.md). This repository is updated as we learn, one small commit per finding ([rule](UPDATING.md)).
+
 ## Results per lever
 
 State: 28 December 2026, 00:15 CET. **Every number is one of four kinds:** *measured* in the whole model, *kernel test* (measured on one kernel, artificial or real
@@ -80,7 +82,7 @@ We ran that small kernel on GB10 with the real router weights (kernel test):
 
 - With one user it is about 2.7 times as fast and even slightly closer to the exact result. From 6 rows on it is slightly further away.
 - Used for the decay table of the Delta layers as well (13.0 → 8.7 µs at 3 rows), it could save about 0.8 ms per step, 3.5 % (**calculated**). Part of that may not show, because the router already runs on the side stream.
-- Class: rounding. In a near tie, a different expert can be picked. That is why it needs a quality test. Kernel test and 12 server starts are queued.
+- Class: rounding. In a near tie, a different expert can be picked. That is why it needs a quality test. A test in the whole model (12 server starts) is queued.
 - **Did not work:** skipping the padding to 512 rows (our switch sat in a code path for several GPUs and did nothing; the gain we first saw was noise). **Ruled out by calculation:** 8-bit router weights (at most 0.2 ms, changes the choice), the router on the CPU (about 4 ms), placing experts that are often chosen together side by side (the read rate does not depend on it: 227 GB/s in 109 pieces, 222 GB/s in 63).
 
 ### Tested, not in use
@@ -149,6 +151,7 @@ raw summaries: [results/](results/README.md).
 | `kernels/search_head/` | search kernel with 4 heads (0008) |
 | `config/` | the switches and server flags we run |
 | `checks/` | comparisons of new against old computation, to run inside the container (`search_scoring.py` expects `kernels/search_head` at `/s`; `write_vs_read.py` talks to a running server on port 8002) |
+| `CHANGELOG.md`, `UPDATING.md` | what is new, and the rule by which results get here |
 | `tools/make_draft_ids.py` | builds the token list for the short draft head from your own texts |
 
 Comments inside the kernels and checks are in German, as are most switch names. The patch list translates the switches.

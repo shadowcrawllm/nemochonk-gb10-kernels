@@ -8,6 +8,8 @@ Patches und GPU-Kerne, die **Mistral 5 Nano** (NemoChonk-Nano-95B-A7B-Preview) a
 
 Baut auf fremder Arbeit auf: Mistrals [vLLM-Fork](https://github.com/mistral/Mistral5-NemoChonk-Preview), das [Rezept E32 von tonyd2wild](https://github.com/tonyd2wild/Mistral5-NemoChonk-Nano-DGX-Spark) und die Kerne der Delta-Schicht von [0x666c6f](https://github.com/0x666c6f/Mistral5-NemoChonk-Preview). Einzelheiten in [NOTICE](NOTICE).
 
+Was neu ist: [CHANGELOG.md](CHANGELOG.md). Das Repo wird laufend gepflegt, je Erkenntnis ein kleiner Commit ([Regel](UPDATING.md)).
+
 ## Ergebnisse je Hebel
 
 Stand: 28. Dezember 2026, 00:15 Uhr. **Jede Zahl gehört zu einer von vier Arten:** *gemessen* am ganzen Modell, *Kernprobe* (an einem einzelnen Kern gemessen, mit künstlichen oder echten Gewichten, ohne ganzes Modell), *gerechnet* oder *vorläufig* (gemessen, während andere Programme liefen; die Wiederholung bei stillem Rechner ist eingereiht).
@@ -73,7 +75,7 @@ Wir haben diesen kleinen Kern auf dem GB10 mit den echten Router-Gewichten laufe
 
 - Bei einem Nutzer ist er rund 2,7-mal so schnell und sogar etwas näher am genauen Ergebnis. Ab 6 Zeilen liegt er etwas weiter weg.
 - Auch für die Abkling-Tabelle der Delta-Schichten genutzt (13,0 → 8,7 µs bei 3 Zeilen), könnte er rund 0,8 ms je Schritt sparen, 3,5 % (**gerechnet**). Ein Teil davon kommt womöglich nicht an, weil der Router schon im zweiten Strom läuft.
-- Klasse: Rundung. Bei Fast-Gleichstand kann ein anderer Experte gewählt werden, deshalb braucht es einen Gütetest. Kernprobe und 12 Serverstarts sind eingereiht.
+- Klasse: Rundung. Bei Fast-Gleichstand kann ein anderer Experte gewählt werden, deshalb braucht es einen Gütetest. Eine Messung im ganzen Modell (12 Serverstarts) ist eingereiht.
 - **Nicht geklappt:** das Auffüllen auf 512 Zeilen weglassen (unser Schalter saß in einem Weg für mehrere GPUs und tat nichts, der zuerst gesehene Gewinn war Streuung). **Durch Rechnung ausgeschlossen:** 8-Bit-Gewichte für den Router (höchstens 0,2 ms, ändert die Auswahl), der Router auf der CPU (rund 4 ms), oft gemeinsam gewählte Experten nebeneinander legen (die Leserate hängt nicht daran: 227 GB/s bei 109 Stücken, 222 GB/s bei 63).
 
 ### Geprüft, nicht im Einsatz
