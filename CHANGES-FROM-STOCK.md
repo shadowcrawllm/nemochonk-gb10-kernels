@@ -125,6 +125,16 @@ Other programs used the CPU during one of the two pairs. The 8-user gain and the
 The first acceptance rule for 0011 (step at most 2 % longer) failed because of the disturbed times. It was changed afterwards to "more tokens per second over all starts"; that rule was met for 1, 2, 3, 6 and 8 requests (+1.9 to +3.3 %).
 Repeated on an idle machine, three starts each (round 3 → round 4): 1 user 69.2 → 72.3 tokens/s (+4.5 %), 3 users 149.2 → 156.6 (+5.0 %), 8 users 241.1 → 246.0 (+2.0 %); the ranges do not overlap.
 
+## 6a. Round 5, in use since 28 December, 13:17 CET
+
+`GX_NULLSPRUNG_B3=24,8,8`: while writing (up to 24 rows) the second expert table is computed by a kernel without the matrix unit. The zero-skip kernel of 0006 skips only the *loading* of zero columns and still multiplies all 4,096; this one collects the non-zero inputs and sums over them alone. Eight groups per row share the work, their partial sums are added in a fixed order.
+
+- **Kernel test**, second table alone, real table, rebuilt inputs (µs per call at 1 / 3 / 6 / 16 / 24 rows): 49.3 / 74.9 / 125.1 / 342.9 / 459.9 → 23.0 / 44.3 / 81.0 / 223.2 / 328.0.
+- **Class: rounding.** Against Humming's reproducible mode no value differed at 1 to 16 rows, 1 to 2 of 5.5 million at 24 rows.
+- **Whole model**, two starts each: 1 user +3.6 %, 8 users +5.5 %, reading unchanged. GSM8K, 50 tasks: 48 and 48 right with it, 48 and 49 without. That finds only coarse losses.
+- After deployment (one start): step 21.22 ms, 8 users 263.2 tokens/s.
+- **Origin:** own code. The idea is not new: tessera and spark.cu contain close relatives (see NOTICE).
+
 ## 7. Tried and not used
 
 - **Router without padding to 512 rows:** our switch had no effect. The code path only runs with several GPUs. The difference we first saw was noise.

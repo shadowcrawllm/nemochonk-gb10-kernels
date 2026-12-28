@@ -12,7 +12,7 @@ Was neu ist: [CHANGELOG.md](CHANGELOG.md). Das Repo wird laufend gepflegt, je Er
 
 ## Ergebnisse je Hebel
 
-Stand: 28. Dezember 2026, 00:30 Uhr, nach der vierten Runde. **Jede Zahl gehört zu einer von vier Arten:** *gemessen* am ganzen Modell, *Kernprobe* (an einem einzelnen Kern gemessen, mit künstlichen oder echten Gewichten, ohne ganzes Modell), *gerechnet* oder *vorläufig* (gemessen, während andere Programme liefen; die Wiederholung bei stillem Rechner ist eingereiht).
+Stand: 28. Dezember 2026, 13:20 Uhr, nach der fünften Runde. **Jede Zahl gehört zu einer von vier Arten:** *gemessen* am ganzen Modell, *Kernprobe* (an einem einzelnen Kern gemessen, mit künstlichen oder echten Gewichten, ohne ganzes Modell), *gerechnet* oder *vorläufig* (gemessen, während andere Programme liefen; die Wiederholung bei stillem Rechner ist eingereiht).
 Klammern zeigen die Spanne über die Serverstarts. **Gewinne überlappen sich und dürfen nicht addiert werden.** „Schritt“ ist ein Schreibschritt bei einem Nutzer.
 Klassen: *bitgleich* = gleiche Bits, *Rundung* = gleiche Formel, andere Reihenfolge der Summen, *Näherung* = gröbere Rechnung, *Ablauf* = nur anderer Zeitpunkt, *Entwürfe* = ändert nur Vorschläge, die das volle Modell prüft.
 
@@ -22,6 +22,7 @@ Klassen: *bitgleich* = gleiche Bits, *Rundung* = gleiche Formel, andere Reihenfo
 |---|---|---|---|---|
 | 4-Bit-Gewichte, Rezept E32 (0001) | große Tabellen beim Laden auf 4 Bit gerundet | mit 3 Entwürfen auf beiden Seiten: 1 Nutzer 20,0 → 49,7 Tokens/s, 8 Nutzer 114,2 → 158,6; siehe „Vom Original bis heute“ | gemessen, je 3 Starts | **Näherung** (KL 0,0276 gegen 0,0047 beim Original gegen sich selbst) |
 | Nullen-Kernel (0006) | 74 bis 91 % der Eingänge der zweiten Expertentabelle sind genau null (in sechs Schichten gezählt); ihre Spalten werden nicht gelesen | 1 Nutzer +11,5 % (zweite Reihe: +5,8 %), 8 Nutzer +21,2 % | gemessen, je 2 Starts | bitgleich mit Hummings wiederholbarem Modus |
+| **Nullen-Kernel ohne Matrixrechenwerk, geteilt (`GX_NULLSPRUNG_B3`)** | beim Schreiben mit bis zu 24 Zeilen sammeln 8 kleine Gruppen je Zeile die Eingänge ungleich null und summieren nur über sie | Schritt 22,06 → 21,28 ms (21,15–21,42), 1 Nutzer 79,0 → 81,8 Tokens/s, 8 Nutzer 249,4 → 263,2 (262,6–263,7); Lesen unverändert | gemessen, je 2 Starts | Rundung; auf den echten Tabellen bei 1 bis 16 Zeilen kein Wert anders |
 | **Suchkern mit 4 Köpfen (0008)** | siehe „Lesekopf“ unten | 410.000 Tokens kalt: 166,4–169,9 → 132,8–135,4 s | gemessen, je 3 Läufe | gleiche Werte |
 | Suche auf 16 statt 32 Köpfe aufgefüllt (0007) | erster Schritt zu 0008 | 410.000 Tokens kalt −5,3 %, 16.400 neue Tokens −10,5 %; 98.000 Tokens kein Unterschied | gemessen, je 2 Starts | gleiche Formel |
 | Experten im zweiten Strom (0009) | Experten laufen neben statt nach der Attention | Schritt 24,56 → 22,39 ms, 1 Nutzer +11 %, 8 Nutzer gleich | gemessen, je 2 Starts | Ablauf |
@@ -103,7 +104,6 @@ Wir haben diesen kleinen Kern auf dem GB10 mit den echten Router-Gewichten laufe
 | Lese-Kerne aus konnosena/nemochonk-gb10-engine | bei 8.064 Tokens: Delta-Schicht −67 %, Attention −37 bis −50 %, Suche unter 64.500 Schlüsseln −57 bis −75 % | Kernprobe | Rundung, gleicher Abstand zu FP64 | Messung im ganzen Modell eingereiht |
 | Beide Expertentabellen in einem Kern, beim Lesen | ab 1.146 Tokens −24 bis −34 % | Kernprobe, künstliche Tabellen | Rundung, mindestens 99,9 % bitgleich | eingereiht |
 | Dichter gepackte Gewichte (Trellis, 4,1 statt 4,6 Bit) | größte Tabelle 142,9 (140–152) → 131,0 µs (130–134) bei 3 Zeilen; bei 6 Zeilen kein Gewinn | Kernprobe | **Näherung** | Güte nicht gemessen |
-| Nullen-Kernel ohne Matrixrechenwerk | ab 6 Zeilen 6 bis 11 % schneller; bei 1 und 3 Zeilen kein Gewinn | Kernprobe | Rundung, 99,97 % bitgleich | nächste Fassung in Arbeit |
 | Gewichte in den Zwischenspeicher vorausladen | Kette eines Blocks 10 bis 13 % kürzer | Kernprobe | der Bauart nach bitgleich | startet im ganzen Modell nicht, Ursache wird gesucht |
 | Leseschritte von 16.384 Tokens | 82.000 Tokens −2 % | gemessen, 3 Starts | Rundung | wird wiederholt |
 

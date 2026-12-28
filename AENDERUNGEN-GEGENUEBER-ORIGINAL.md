@@ -124,6 +124,16 @@ Bei einem der beiden Paare rechneten andere Programme auf dem Prozessor mit. Der
 Die erste Annahmeregel für 0011 (Schritt höchstens 2 % länger) fiel wegen der gestörten Zeiten durch. Sie wurde danach geändert in „mehr Tokens pro Sekunde über alle Starts“; diese Regel ist bei 1, 2, 3, 6 und 8 Anfragen erfüllt (+1,9 bis +3,3 %).
 Wiederholt bei stillem Rechner, je drei Starts (dritte → vierte Runde): 1 Nutzer 69,2 → 72,3 Tokens/s (+4,5 %), 3 Nutzer 149,2 → 156,6 (+5,0 %), 8 Nutzer 241,1 → 246,0 (+2,0 %); die Spannen überlappen nicht.
 
+## 6a. Fünfte Runde, im Einsatz seit 28. Dezember, 13:17 Uhr
+
+`GX_NULLSPRUNG_B3=24,8,8`: Beim Schreiben (bis 24 Zeilen) rechnet ein Kern ohne Matrixrechenwerk die zweite Expertentabelle. Der Nullen-Kernel aus 0006 spart bei Null-Spalten nur das *Laden* und multipliziert trotzdem alle 4.096; dieser sammelt die Eingänge ungleich null und summiert nur über sie. Acht Gruppen je Zeile teilen sich die Arbeit, ihre Teilsummen werden in fester Reihenfolge addiert.
+
+- **Kernprobe**, zweite Tabelle allein, echte Tabelle, nachgebildete Eingänge (µs je Aufruf bei 1 / 3 / 6 / 16 / 24 Zeilen): 49,3 / 74,9 / 125,1 / 342,9 / 459,9 → 23,0 / 44,3 / 81,0 / 223,2 / 328,0.
+- **Klasse: Rundung.** Gegen Hummings wiederholbaren Modus wich bei 1 bis 16 Zeilen kein Wert ab, bei 24 Zeilen 1 bis 2 von 5,5 Millionen.
+- **Ganzes Modell**, je zwei Starts: 1 Nutzer +3,6 %, 8 Nutzer +5,5 %, Lesen unverändert. GSM8K, 50 Aufgaben: 48 und 48 richtig damit, 48 und 49 ohne. Das findet nur grobe Verluste.
+- Nach dem Einspielen (ein Start): Schritt 21,22 ms, 8 Nutzer 263,2 Tokens/s.
+- **Herkunft:** eigener Code. Die Idee ist nicht neu: tessera und spark.cu enthalten nahe Verwandte (siehe NOTICE).
+
 ## 7. Versucht und nicht genutzt
 
 - **Router ohne Auffüllen auf 512 Zeilen:** Unser Schalter war wirkungslos. Der Codeweg läuft nur mit mehreren GPUs. Der zuerst gesehene Unterschied war Streuung.

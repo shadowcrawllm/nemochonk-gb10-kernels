@@ -16,7 +16,7 @@ What is new: [CHANGELOG.md](CHANGELOG.md). This repository is updated as we lear
 
 ## Results per lever
 
-State: 28 December 2026, 00:30 CET, after round 4. **Every number is one of four kinds:** *measured* in the whole model, *kernel test* (measured on one kernel, artificial or real
+State: 28 December 2026, 13:20 CET, after round 5. **Every number is one of four kinds:** *measured* in the whole model, *kernel test* (measured on one kernel, artificial or real
 weights, no whole model), *calculated*, or *provisional* (measured while other programs were running; a repeat on an idle machine is queued).
 Brackets give the range over server starts. **Gains overlap and must not be added.** "Step" is one decoding step with one user.
 Classes: *identical* = same bits, *rounding* = same formula, other order of sums, *approximation* = coarser calculation, *scheduling* = other
@@ -28,6 +28,7 @@ timing only, *drafts* = changes only proposals that the full model checks.
 |---|---|---|---|---|
 | 4-bit weights, recipe E32 (0001) | large tables rounded to 4 bit at load | with 3 drafts on both sides: 1 user 20.0 → 49.7 tokens/s, 8 users 114.2 → 158.6; see "From stock to today" | measured, 3 starts each | **approximation** (KL 0.0276 against 0.0047 for stock with itself) |
 | Zero-skipping expert kernel (0006) | 74 to 91 % of the inputs to the second expert table are exactly zero (counted in six layers); their columns are not read | 1 user +11.5 % (second series: +5.8 %), 8 users +21.2 % | measured, 2 starts each | identical to Humming's reproducible mode |
+| **Zero-skip without the matrix unit, split (`GX_NULLSPRUNG_B3`)** | when writing with up to 24 rows, 8 small groups per row collect the non-zero inputs and sum only over them | step 22.06 → 21.28 ms (21.15–21.42), 1 user 79.0 → 81.8 tokens/s, 8 users 249.4 → 263.2 (262.6–263.7); reading unchanged | measured, 2 starts each | rounding; no value differed on the real tables at 1 to 16 rows |
 | **Search kernel with 4 heads (0008)** | see "Search head" below | 410,000 tokens cold: 166.4–169.9 → 132.8–135.4 s | measured, 3 runs each | identical values |
 | Search padded to 16 instead of 32 heads (0007) | first step towards 0008 | 410,000 tokens cold −5.3 %, 16,400 new tokens −10.5 %; 98,000 tokens no difference | measured, 2 starts each | same formula |
 | Experts on a side stream (0009) | experts run beside attention instead of after it | step 24.56 → 22.39 ms, 1 user +11 %, 8 users equal | measured, 2 starts each | scheduling |
@@ -111,7 +112,6 @@ We ran that small kernel on GB10 with the real router weights (kernel test):
 | Reading kernels from konnosena/nemochonk-gb10-engine | at 8,064 tokens: Delta layer −67 %, attention −37 to −50 %, search below 64,500 keys −57 to −75 % | kernel test | rounding, same distance to FP64 | whole-model test queued |
 | Both expert tables in one kernel, for reading | 1,146 tokens and more: −24 to −34 % | kernel test, artificial tables | rounding, 99.9 % or more identical | queued |
 | Denser weights (trellis, 4.1 instead of 4.6 bit) | largest table 142.9 (140–152) → 131.0 µs (130–134) at 3 rows; at 6 rows no gain | kernel test | **approximation** | quality not measured |
-| Zero-skip without the matrix unit | from 6 rows 6 to 11 % faster; at 1 and 3 rows no gain | kernel test | rounding, 99.97 % identical | next version in work |
 | Prefetching weights into the cache | chain of one block 10 to 13 % shorter | kernel test | identical by design | fails at start in the whole model, cause being searched |
 | Reading steps of 16,384 tokens | 82,000 tokens −2 % | measured, 3 starts | rounding | to be repeated |
 
@@ -167,7 +167,7 @@ raw summaries: [results/](results/README.md).
 |---|---|
 | `patches/` | one patch per change, applied in order; most have a switch, the others are left out by not applying them ([list](patches/README.md)) |
 | `patches/pending/` | for patches that are measured but not yet in daily use; empty at the moment |
-| `kernels/zero_skip/` | expert kernel that skips zero inputs (0006) |
+| `kernels/zero_skip/` | expert kernel that skips zero inputs (0006), with the split version for writing (`gx_nullsprung_b3.py`) |
 | `kernels/search_head/` | search kernel with 4 heads (0008) |
 | `config/` | the switches and server flags we run |
 | `checks/` | comparisons of new against old computation, to run inside the container (`search_scoring.py` expects `kernels/search_head` at `/s`; `write_vs_read.py` talks to a running server on port 8002) |

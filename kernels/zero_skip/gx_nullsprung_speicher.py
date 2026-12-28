@@ -3,6 +3,8 @@ Nullsprung-Kernels umsortiert (zurueckgerechnet und mit dem Original verglichen)
 bis GX_NULLSPRUNG_MAX Positionen mit Maske (nullsprung.py, ueberspringt Nullspalten), darueber dicht (gx_nullsprung_dicht.py).
 Humming kann eine umsortierte Tabelle nicht mehr lesen; passt ein spaeterer Aufruf nicht, bricht er mit Fehler ab, statt falsch zu rechnen.
 Die Skalen liegen in beiden Ablagen gleich und bleiben, wo sie sind. Zusaetzlicher Speicher: keiner.
+Fuer kleine Aufrufe gibt es drei abgeschaltete Zusaetze: B1 und B3 (zweite Tabelle, siehe _b1_stufen und _b3_stufe) und den gemeinsamen Kern fuer
+beide Tabellen samt Aktivierung (`experten`, GX_EXPERTEN_KERN). Ohne ihre Schalter rechnet das Modul wie die Fassung im Alltag.
 Schalter: GX_NULLSPRUNG=1 · GX_NULLSPRUNG_MAX (Positionen, Standard 64) · GX_NULLSPRUNG_V (Voraus mit Maske, 8) · GX_NULLSPRUNG_DICHT "Art,MB,V,NW,QW[@bis Positionen];…" (d,32,4,4,4; Art s = gestuft, r = Ring mit R,AUSG,CPS dahinter; mehrere Fassungen nach Groesse) · GX_NULLSPRUNG_ERSATZ (dichte Fassung, falls gestuft nicht geht)."""
 import ctypes, os
 import torch
@@ -99,7 +101,7 @@ def zurueck(gewicht, ziel, ex, np, mb, K, N, nativ):
     return ziel
 
 
-_Z = {"tabellen": {}, "gemeldet": set(), "wahl": None}
+_Z = {"tabellen": {}, "gemeldet": set(), "wahl": None, "erste": {}}
 K_, N_ = 4096, 768
 # Merkmale der Humming-Ablage, fuer die das Umsortieren geprueft ist (Kurztests vom 22.12.2026). Weicht eines ab, bleibt Humming.
 ERWARTET = {"use_fused_e8m0_scale": False, "use_raw_weight": False, "use_flat_weight": False, "use_ldmatrix_dequant": False, "use_packed_k_layout": False,
@@ -118,14 +120,51 @@ def _fassung(text):
     return (int(bis) if bis else 1 << 62, art, *z)
 
 
+def _b1_stufen(text):
+    """GX_NULLSPRUNG_B1 = "bis,V,REG;bis,V,REG": bis zu so vielen Positionen rechnet `rechne_b1` (gx_nullsprung_b1.py) mit Vorausweite V
+    und Registergrenze REG (0 = keine), darueber wie bisher `rechne`. Leer = aus."""
+    stufen = sorted(tuple(int(v) for v in t.split(",")) for t in text.split(";") if t.strip())
+    assert all(len(st) == 3 and st[0] > 0 and st[1] in (2, 4, 8, 16) and st[2] >= 0 for st in stufen), "GX_NULLSPRUNG_B1: erwartet wird bis,V,REG je Stufe"
+    return stufen
+
+
+def _b3_stufe(text):
+    """GX_NULLSPRUNG_B3 = "bis,VW[,TEILE]": bis zu so vielen Positionen rechnet der Kern ohne Matrixbefehl nur ueber die Nicht-Null-Spalten
+    (gx_nullsprung_b3.py, VW Eintraege im Voraus). NICHT bitgleich mit Humming, nur gleich bis auf Rundung: nur auf ausdrueckliche Wahl. Leer = aus.
+    TEILE > 1: geteilte Fassung (TEILE CTAs je Zeile, fp32-Teilsummen in fester Reihenfolge). Ergebnis: (bis, VW, TEILE)."""
+    if not text.strip():
+        return None
+    t = tuple(int(v) for v in text.split(",")); t = t + (1,) if len(t) == 2 else t
+    assert len(t) == 3 and t[0] > 0 and t[1] in (1, 2, 4, 8, 16) and t[2] in (1, 2, 4, 8, 16), "GX_NULLSPRUNG_B3: erwartet wird bis,VW[,TEILE]"
+    return t
+
+
+def _ek_stufe(text):
+    """GX_EXPERTEN_KERN = "bis,V1,V2[,REG[,TEILE,NW]]": bis zu so vielen Positionen rechnet ein Kern beide Tabellen samt Aktivierung
+    (gx_experten_kern.py, Hebel 7b; V1/V2 = Voraus in der ersten/zweiten Tabelle, REG = Registergrenze, Standard 168). Mit TEILE > 1 die geteilte
+    Fassung (TEILE CTAs je Block zu NW Warps, Teilsummen in fester Reihenfolge): NICHT bitgleich, nur gleich bis auf Rundung. Leer = aus.
+    Ergebnis: (bis, V1, V2, REG, TEILE, NW)."""
+    if not text.strip():
+        return None
+    t = tuple(int(v) for v in text.split(",")); t = t + (168, 1, 12)[len(t) - 3:] if len(t) in (3, 4) else t
+    assert len(t) == 6 and t[0] > 0 and t[1] in (2, 4, 8) and t[2] in (2, 4, 8, 16), "GX_EXPERTEN_KERN: erwartet wird bis,V1,V2[,REG[,TEILE,NW]]"
+    # Registergrenze: ein SM hat 65.536 Register; ohne Grenze (0) oder darueber liefe der Kern mit 12 Warps je CTA gar nicht an
+    assert 1 <= t[3] <= min(255, 65536 // (32 * max(1, min(t[5], N_ // 64)))), "GX_EXPERTEN_KERN: Registergrenze passt nicht zur Zahl der Warps je CTA"
+    assert t[4] in (1, 2, 4, 8, 16) and 1 <= t[5] <= N_ // 64 and (t[4] == 1 or (K_ // 16 // t[4]) % (2 * t[2]) == 0) and (t[4] > 1 or t[5] == 12), "GX_EXPERTEN_KERN: TEILE oder NW passt nicht"
+    return t
+
+
 def _wahl():
-    """(Grenze fuer die Maske, Voraus, Stufen fuer lange Aufrufe nach Obergrenze, dichte Ersatzfassung)."""
+    """(Grenze fuer die Maske, Voraus, Stufen fuer lange Aufrufe nach Obergrenze, dichte Ersatzfassung, Stufen fuer B1, Stufe fuer B3,
+    Stufe fuer den gemeinsamen Kern)."""
     if _Z["wahl"] is None:
         stufen = sorted(_fassung(t) for t in os.environ.get("GX_NULLSPRUNG_DICHT", "d,32,4,4,4").split(";") if t.strip())
         ersatz = _fassung(os.environ.get("GX_NULLSPRUNG_ERSATZ", "d,32,4,4,4"))[1:]
         assert stufen and stufen[-1][0] == 1 << 62, "GX_NULLSPRUNG_DICHT: die letzte Fassung darf keine Obergrenze haben"
         assert ersatz[0] == "d", "GX_NULLSPRUNG_ERSATZ muss eine dichte Fassung sein"
-        _Z["wahl"] = (int(os.environ.get("GX_NULLSPRUNG_MAX", "64")), int(os.environ.get("GX_NULLSPRUNG_V", "8")), stufen, ersatz)
+        _Z["wahl"] = (int(os.environ.get("GX_NULLSPRUNG_MAX", "64")), int(os.environ.get("GX_NULLSPRUNG_V", "8")), stufen, ersatz,
+                      _b1_stufen(os.environ.get("GX_NULLSPRUNG_B1", "")), _b3_stufe(os.environ.get("GX_NULLSPRUNG_B3", "")),
+                      _ek_stufe(os.environ.get("GX_EXPERTEN_KERN", "")))
     return _Z["wahl"]
 
 
@@ -134,9 +173,28 @@ def _vorbereiten():
     import nullsprung as ns
     import gx_nullsprung_dicht as nd
 
-    _, voraus, stufen, ersatz = _wahl()
+    _, voraus, stufen, ersatz, b1, b3, ek = _wahl()
     for mb in (8, 16):
         ns._Kern(K_, N_, mb, voraus)
+    if b1:
+        import gx_nullsprung_b1 as nb
+
+        for _bis, v, reg in b1:
+            nb._KernB1(K_, N_, 8, v, reg)
+    if b3:
+        import gx_nullsprung_b3 as nb3
+
+        if b3[2] > 1:
+            nb3._KernB3Teile(K_, N_, b3[1], b3[2])
+        else:
+            nb3._KernB3(K_, N_, b3[1])
+    if ek:
+        import gx_experten_kern as ekm
+
+        if ek[4] > 1:
+            ekm._ExpertenKernTeile(N_, K_, N_, ek[1], ek[2], ek[4], ek[5], ek[3])
+        else:
+            ekm._ExpertenKern(N_, K_, N_, ek[1], ek[2], ek[3])
     for art, mb, v, nw, qw, *rest in {st[1:] for st in stufen} | {ersatz}:
         if art == "r":
             nd._Ring(K_, N_, mb, v, nw, qw, rest[0], bool(rest[1]))
@@ -184,6 +242,9 @@ def zweite_tabelle(experten, cfg, gewicht, skala, inputs, outputs, topk_ids, exp
             umsortieren(gewicht, K_, N_, bool(cfg.use_native_dequant))
             if not any(g is None for _, g in _Z["tabellen"].values()):
                 _vorbereiten()
+                stufe_b3 = _wahl()[5]
+                if stufe_b3 and stufe_b3[2] > 1:   # Arbeitspuffer der Teilsummen, einmal fuer alle Schichten (sie rechnen nacheinander auf demselben Strom), ausserhalb jeder Graphaufnahme
+                    _Z["teil_b3"] = torch.empty(stufe_b3[2] * stufe_b3[0] * topk_ids.shape[1] * N_, dtype=torch.float32, device=gewicht.device)
         # Die Tabelle bleibt hier gehalten, damit ihre Adresse nicht fuer eine andere, nicht umsortierte Tabelle wiederverwendet wird.
         eintrag = _Z["tabellen"][schl] = (gewicht, grund)
         n = sum(1 for _, g in _Z["tabellen"].values() if g is None)
@@ -196,7 +257,7 @@ def zweite_tabelle(experten, cfg, gewicht, skala, inputs, outputs, topk_ids, exp
     import nullsprung as ns
     import gx_nullsprung_dicht as nd
 
-    E, P = gewicht.shape[0], topk_ids.shape[0]; grenze, voraus, stufen, ersatz = _wahl()
+    E, P = gewicht.shape[0], topk_ids.shape[0]; grenze, voraus, stufen, ersatz, b1, b3, _ = _wahl()
     haupt = next(st[1:] for st in stufen if P <= st[0])
     x = inputs if inputs.is_contiguous() else inputs.contiguous()
     W = gewicht.view(E, K_, N_ // 64, 8); S = skala.view(torch.uint8).view(E, K_ // 32, N_ // 64, 8, 8)
@@ -211,7 +272,28 @@ def zweite_tabelle(experten, cfg, gewicht, skala, inputs, outputs, topk_ids, exp
         mb = ziel_mb
         ids, ex, np = moe_align_block_size(topk_ids=topk_ids, block_size=mb, num_experts=experten.global_num_experts, expert_map=None, ignore_invalid_experts=True)
     stufe = 1 << max(P - 1, 0).bit_length()
-    if P <= grenze:
+    if b3 is not None and P <= b3[0] and P <= grenze:   # Kern ohne Matrixbefehl: braucht keine Bloecke, nur den Experten je Zeile
+        import gx_nullsprung_b3 as nb3
+
+        ez = topk_ids.reshape(-1).to(torch.int32)
+        if ez.numel() == x.shape[0] and nb3.b3_moeglich(x, ez):
+            teil = _Z.get("teil_b3")
+            if b3[2] == 1:
+                nb3.spalten(x, W, S, ez, outputs, VW=b3[1])
+                _melde("B3 (ohne Matrixbefehl, gleich bis auf Rundung), Voraus", b3[1], "Positionen bis", stufe)
+                return True
+            if teil is not None and teil.numel() >= b3[2] * x.shape[0] * N_:
+                nb3.spalten_teile(x, W, S, ez, outputs, teil, VW=b3[1], TEILE=b3[2])
+                _melde("B3 geteilt (gleich bis auf Rundung), Voraus", b3[1], "Teile", b3[2], "Positionen bis", stufe)
+                return True
+            _melde("B3 geteilt: Arbeitspuffer passt nicht zum Aufruf, heutiger Weg")
+    b1 = next((st for st in b1 if P <= st[0]), None) if P <= grenze and mb == 8 else None   # B1 nur mit Block 8 (bei 16 braucht es 236 Register)
+    if b1 is not None:
+        import gx_nullsprung_b1 as nb
+
+        nb.nullsprung_b1(x, W, S, ids, ex, np, outputs, V=b1[1], MB=mb, REG=b1[2])
+        _melde("B1, Voraus", b1[1], "Registergrenze", b1[2], "Block", mb, "Positionen bis", stufe)
+    elif P <= grenze:
         ns.nullsprung(x, W, S, ids, ex, np, outputs, V=voraus, MB=mb)
         _melde("mit Maske, Block", mb, "Positionen bis", stufe)
     elif art == "s":
@@ -224,4 +306,83 @@ def zweite_tabelle(experten, cfg, gewicht, skala, inputs, outputs, topk_ids, exp
     else:
         nd.dicht(x, W, S, ids, ex, np, outputs, MB=mb, V=vd, NW=nwd, QW=qwd)
         _melde("dicht, Block", mb, "Positionen bis", stufe)
+    return True
+
+
+# Merkmale der Humming-Ablage der ersten Tabelle, fuer die der gemeinsame Kern geschrieben ist (Nibbles verschraenkt wie bei use_native_dequant=False).
+ERWARTET1 = dict(ERWARTET, use_native_dequant=False, has_bias=False, shape_n=K_, shape_k=N_)
+
+
+def _hindernis_erste(experten, w1, activation):
+    """Einmal je Schicht: Grund, warum der gemeinsame Kern die erste Tabelle nicht direkt lesen oder die Aktivierung nicht nachrechnen darf, oder None."""
+    qc, cfg = experten.quant_config, experten.humming_configs["w13"]; s1 = getattr(qc, "w1_scale", None); ac = getattr(experten, "activation_config", None)
+    if w1.dtype != torch.int32 or w1.ndim != 3 or tuple(w1.shape[1:]) != (N_ // 16, K_ * 2) or not w1.is_contiguous():
+        return f"erste Tabelle {w1.dtype} {tuple(w1.shape)}"
+    if s1 is None or s1.element_size() != 1 or s1.numel() != w1.shape[0] * (N_ // 32) * K_ or not s1.is_contiguous():
+        return "Skalen der ersten Tabelle haben eine andere Form"
+    if int(s1.view(torch.uint8).max()) > 128:
+        return "Skala der ersten Tabelle ueber 128"
+    for name, soll in ERWARTET1.items():
+        ist = getattr(cfg, name, None)
+        if (ist or 0) != soll:
+            return f"Humming-Ablage der ersten Tabelle: {name} = {ist}, geprueft ist {soll}"
+    fremd = [n for n in ("w1_zp", "w1_bias", "g1_alphas") if getattr(qc, n, None) is not None]
+    if fremd or (getattr(qc, "w1_hadamard_block_size", None) or 0) > 1 or (getattr(qc, "w2_hadamard_block_size", None) or 0) > 1:
+        return "erste Tabelle mit Zusatz (" + ", ".join(fremd or ["Hadamard"]) + ")"
+    if cfg.input_quant_mode.should_quantize or experten.humming_configs["w2"].input_quant_mode.should_quantize:
+        return "Eingaben werden quantisiert"
+    # Der Kern rechnet die Aktivierung des schnellen Wegs der Schicht nach (mlp.py, _clamped_relu2_bf16_exact_into); nur dann ist er gleich.
+    if getattr(activation, "name", "") != "CLAMPED_RELU2_NO_MUL" or ac is None or getattr(ac, "activation_clamped_relu2_limit", None) is None:
+        return "andere Aktivierung"
+    if os.environ.get("VLLM_ML5_FAST_MOE_ACT", "1").lower() not in ("1", "true"):
+        return "VLLM_ML5_FAST_MOE_ACT ist aus"
+    return None
+
+
+def experten(experten, w1, w2, x, aus, topk_ids, activation, expert_map, meta, scatter_idx, a1q_scale, kw) -> bool:
+    """Hebel 7b: beide Tabellen und die Aktivierung in einem Kern (gx_experten_kern.py), fuer kleine Aufrufe beim Schreiben.
+    aus[Zeile] = zweite Tabelle(Aktivierung(erste Tabelle(x[Token]))) je Zeile Token * topk + Rang. True = gerechnet. False = nichts
+    angefasst, die Schicht rechnet wie bisher (auch den ersten Aufruf je Schicht, der die zweite Tabelle umsortiert)."""
+    ek = _wahl()[6]
+    if ek is None:
+        return False
+    schl = w1.data_ptr(); eins = _Z["erste"].get(schl)
+    if eins is None:
+        # Die Pruefung liest Werte von der GPU und darf deshalb nicht in eine Graphaufnahme fallen; wie bei der zweiten Tabelle gilt das Urteil dann fuer immer.
+        grund = "erster Aufruf erst waehrend der Graphaufnahme" if torch.cuda.is_current_stream_capturing() else _hindernis_erste(experten, w1, activation)
+        eins = _Z["erste"][schl] = (w1, grund)   # Tabelle festhalten, damit die Adresse nicht neu vergeben wird
+        if grund is None and ek[4] > 1 and _Z.get("teil") is None:
+            # Arbeitspuffer der Teilsummen, einmal fuer alle Schichten (sie rechnen nacheinander auf demselben Strom), ausserhalb jeder Graphaufnahme angelegt
+            _Z["teil"] = torch.empty(ek[4] * ek[0] * topk_ids.shape[1] * N_, dtype=torch.float32, device=w1.device)
+        if grund is not None:
+            print(f"GX_GDP_DIRECT: Nullsprung, gemeinsamer Kern bleibt fuer diese Schicht aus ({grund})", flush=True)
+    M, topk = topk_ids.shape; zwei = _Z["tabellen"].get(w2.data_ptr())
+    if eins[1] is not None or M > ek[0] or zwei is None or zwei[1] is not None:
+        return False
+    ids, ex, np = kw.get("sorted_ids"), kw.get("expert_ids"), kw.get("num_tokens_padded")
+    if (
+        expert_map is not None or scatter_idx is not None or a1q_scale is not None or ids is None or ex is None or np is None or ids.numel() != ex.numel() * 8
+        or getattr(meta, "rank_expert_offset", None) is not None or getattr(meta, "psum_recv_per_rank", None) is not None
+        or x.dtype != torch.bfloat16 or x.ndim != 2 or x.shape[1] != N_ or aus.dtype != torch.bfloat16 or tuple(aus.shape) != (M * topk, N_) or not aus.is_contiguous()
+    ):
+        _melde("gemeinsamer Kern passt nicht zum Aufruf, heutiger Weg")
+        return False
+    import gx_experten_kern as ekm
+
+    E = w2.shape[0]; S1 = experten.quant_config.w1_scale.view(torch.uint8)
+    W = w2.view(E, K_, N_ // 64, 8); S = experten.quant_config.w2_scale.view(torch.uint8).view(E, K_ // 32, N_ // 64, 8, 8)
+    if not ekm.ek_moeglich(x, w1, S1, W, S):
+        _melde("gemeinsamer Kern: Zeiger nicht ausgerichtet, heutiger Weg")
+        return False
+    klammer = float(experten.activation_config.activation_clamped_relu2_limit)
+    if ek[4] > 1:
+        teil = _Z.get("teil")
+        if teil is None or teil.numel() < ek[4] * M * topk * N_ or teil.device != x.device:
+            _melde("gemeinsamer Kern: Arbeitspuffer fehlt oder ist zu klein, heutiger Weg")
+            return False
+        ekm.experten_kern_teile(x, topk, w1, S1, W, S, ids, ex, np, aus, teil, klammer=klammer, V1=ek[1], V2=ek[2], TEILE=ek[4], NW=ek[5], REG=ek[3])
+        _melde("gemeinsamer Kern fuer beide Tabellen, geteilt in", ek[4], "Teile zu", ek[5], "Warps (gleich bis auf Rundung), Voraus", ek[1], ek[2], "Positionen bis", 1 << max(M - 1, 0).bit_length())
+        return True
+    ekm.experten_kern(x, topk, w1, S1, W, S, ids, ex, np, aus, klammer=klammer, V1=ek[1], V2=ek[2], REG=ek[3])
+    _melde("gemeinsamer Kern fuer beide Tabellen, Voraus", ek[1], ek[2], "Registergrenze", ek[3], "Positionen bis", 1 << max(M - 1, 0).bit_length())
     return True
