@@ -26,7 +26,7 @@ timing only, *drafts* = changes only proposals that the full model checks.
 
 | Lever | What it is | Result | Kind | Class |
 |---|---|---|---|---|
-| 4-bit weights, recipe E32 (0001) | large tables rounded to 4 bit at load | 1 user 22.5 → 66.9 tokens/s, 8 users 120.6 → 218.8, **not the recipe alone**: see note below | measured, 2 starts each; being repeated | **approximation** (KL 0.0276 against 0.0047 for stock with itself) |
+| 4-bit weights, recipe E32 (0001) | large tables rounded to 4 bit at load | with 3 drafts on both sides: 1 user 20.0 → 49.7 tokens/s, 8 users 114.2 → 158.6; see "From stock to today" | measured, 3 starts each | **approximation** (KL 0.0276 against 0.0047 for stock with itself) |
 | Zero-skipping expert kernel (0006) | 74 to 91 % of the inputs to the second expert table are exactly zero (counted in six layers); their columns are not read | 1 user +11.5 % (second series: +5.8 %), 8 users +21.2 % | measured, 2 starts each | identical to Humming's reproducible mode |
 | **Search kernel with 4 heads (0008)** | see "Search head" below | 410,000 tokens cold: 166.4–169.9 → 132.8–135.4 s | measured, 3 runs each | identical values |
 | Search padded to 16 instead of 32 heads (0007) | first step towards 0008 | 410,000 tokens cold −5.3 %, 16,400 new tokens −10.5 %; 98,000 tokens no difference | measured, 2 starts each | same formula |
@@ -36,17 +36,28 @@ timing only, *drafts* = changes only proposals that the full model checks.
 | One draft from 6 requests | drafts pay off less when many requests run | 8 users 219.1 (218.3–219.6) → 233.4 tokens/s (232.4–235.2) | measured, 3 starts each | drafts |
 | Delta layer, reading (0002) | merged preparation, no copies | 82,000 tokens cold 25.57 (25.49–25.65) → 23.22 s (23.16–23.27) | measured, 3 starts each | identical |
 | Delta layer, writing (0002) | small kernels merged | step 24.51 (24.42–24.70) → 23.42 ms (23.36–23.51); beside the side stream no gain left for 1 user | measured, 6 starts each | rounding |
-| Last three together, with dense states | round 3 as deployed | 8 users 217.4 → 244.8 tokens/s, 24,500 tokens cold 7.31 → 6.67 s, 330,000 tokens unclear | **provisional**, 2 starts each | rounding |
-| Bug fix in the draft layer (0011) | it read the state after attention instead of before (same bug as vLLM #75718) | tokens per step +5.0 % (1 request), +4.5 % (3), +3.9 % (8), in every pair of starts; tokens/s +2 to +3 % **provisional** | measured, 3 starts each | drafts |
+| Last three together, with dense states | round 3 as deployed | 8 users 212.6 → 241.1 tokens/s, 1 user 68.1 → 69.2, 24,500 tokens cold 7.25 → 6.55 s, 330,000 tokens 102.7 → 94.0 s | measured, 3 starts each | rounding |
+| Bug fix in the draft layer (0011) | it read the state after attention instead of before (same bug as vLLM #75718) | tokens/s on an idle machine: 1 user 69.2 → 72.3 (71.6–72.7), 3 users 149.2 → 156.6, 8 users 241.1 → 246.0 (245.5–246.4) | measured, 3 starts each | drafts |
 | Grammar without messages (0012) | the server no longer writes out the whole conversation to build a grammar that never reads it | 15.1 → 0.2 ms at 102 messages, 54.5 → 0.2 ms at 382 | measured on the CPU | identical, 192 of 192 request shapes |
 | Draft layer fills only its cache while reading (0010) | skipped drafts would never be read | 330,000 tokens cold 130.7 / 132.6 → 126.2 / 125.5 s | measured, 2 starts each | scheduling |
 | Parser tables built once (0004) | server code | first token 0.288 (0.287–0.290) → 0.101 s (0.101–0.102) | measured, 3 starts each | identical |
 | Long prompts throttled | reading only every third step while others write | four chats 3.8 (3.2–4.1) → 7.9 tokens/s (7.8–8.1), the long prompt 47.6 → 50.0 s | measured, 4 runs each | scheduling |
 | KV cache fixed at 16 GiB | memory | about 8 GiB more free, no speed | measured | – |
 
-**Note on the starting point of 22.5 tokens/s.** Both sides ran with two drafts and our patch 0004, so 22.5 is not quite the untouched original. The 66.9 side also
-contained our patches 0005 to 0007. The recipe's author reports 29.3 tokens/s for stock and 71.5 for E32 with three drafts, on a different set of prompts.
-A run that separates the untouched fork, the recipe alone and our state (three starts each) is queued.
+### From stock to today
+
+Four states in one series on 28 December, three starts each in alternating order, idle machine (measured, mean and range). "Today" is round 4.
+
+| | stock, no drafts | stock, 3 drafts | recipe E32 alone | round 4 |
+|---|---|---|---|---|
+| 1 user, tokens/s | 18.0 (17.95–18.01) | 20.0 (19.8–20.3) | 49.7 (49.7–49.8) | **78.2** (78.0–78.7) |
+| 8 users, tokens/s | 103.3 | 114.2 | 158.6 (157.7–160.2) | **248.4** (247.6–249.6) |
+| 82,000 tokens cold | 31.5 s | 32.8 s | 26.7 s | **22.2 s** |
+| first token, short text | 0.35 s | 0.42 s | 0.32 s | **0.10 s** |
+
+- Against stock without drafts: 4.3 times as fast for one user. Against the recipe alone: +57 % for one user and for eight.
+- Tokens per second depend on the text, because drafts are accepted more or less often. Compare only within one series.
+- The recipe's author reports 29.3 tokens/s for stock and 71.5 for E32, on a different set of prompts.
 
 ### Search head
 
@@ -139,11 +150,15 @@ log probability of every token. For scale, we also read the same texts twice.
 | 108 short, eight requests (64,800) | 0.058 | 0.058 |
 | 2 long, one request (6,000) | 0.049 | 0.014 |
 | 12 long, eight requests (36,000) | 0.042 | 0.022 |
+| **stock**: 2 long, one request (6,000) | 0.046 | 0.044 |
+| **stock**: 12 long, eight requests (36,000) | 0.042 | 0.041 |
 
-(measured, mean difference.) In short texts writing adds nothing visible. **In long texts writing and reading differ two to three times as much as two readings do.** Both use different
-kernels, so some difference is expected; whether stock shows the same has not been measured. After a large deviation, 2 of the 144 short requests stayed further off, none of the 14 long ones.
+(measured, mean difference.) In short texts writing adds nothing visible. In long texts writing and reading differ more than two readings do. **Stock shows the same distance**
+(one start, 28 December); six runs of our states gave 0.026 to 0.049 (one request) and 0.036 to 0.050 (eight).
+With us two readings are often closer to each other.
+Limit: single outliers at eight requests were larger in our states (up to 9.9 against 3.1). After a large deviation, 2 of the 144 short requests stayed further off, none of the 14 long ones.
 
-There is no single series yet that compares stock with the final state. Every deviation from stock in detail: [CHANGES-FROM-STOCK.md](CHANGES-FROM-STOCK.md);
+Every deviation from stock in detail: [CHANGES-FROM-STOCK.md](CHANGES-FROM-STOCK.md);
 raw summaries: [results/](results/README.md).
 
 ## Contents

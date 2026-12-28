@@ -58,7 +58,7 @@ Was es kostet und bringt:
 | 1 Nutzer | 22,5 Tokens/s (22,2–22,8) | 66,9 (66,9–67,0) | gemessen, je 2 Starts, siehe Hinweis |
 | 8 Nutzer zusammen | 120,6 (120,4–120,8) | 218,8 (218,6–219,1) | gemessen, je 2 Starts, siehe Hinweis |
 
-Hinweis: In den letzten drei Zeilen liefen beide Seiten mit zwei Entwürfen und Patch 0004; die E32-Seite enthielt außerdem 0005, 0006 und 0007. Der Tempogewinn kommt also nicht vom Rezept allein, und 22,5 ist nicht ganz das unberührte Original. Ein Lauf, der den unberührten Fork, das Rezept allein und unseren Stand trennt (je drei Starts), ist eingereiht.
+Hinweis: In den letzten drei Zeilen liefen beide Seiten mit zwei Entwürfen und Patch 0004; die E32-Seite enthielt außerdem 0005, 0006 und 0007. Der Tempogewinn kommt also nicht vom Rezept allein, und 22,5 ist nicht ganz das unberührte Original. Der Lauf, der sie trennt (28. Dezember, je drei Starts): Original ohne Entwürfe 18,0, Original mit drei Entwürfen 20,0, das Rezept allein 49,7, die vierte Runde 78,2 Tokens/s bei einem Nutzer; 103,3, 114,2, 158,6 und 248,4 bei acht (andere Testfragen als in der Tabelle).
 Die Aufgaben zeigen keinen Verlust, der größer wäre als ihre Streuung. Der KL-Wert zeigt einen: Das Modell antwortet öfter anders als das Original, als das Original von sich selbst abweicht.
 
 Das Rezept lenkt außerdem Experten und Attention auf Kerne, die es auf dem GB10 gibt (sonst startet das Modell nicht), rechnet die Aktivierung der Experten in einem Triton-Kern (laut Rezept bitgleich), führt die Entwurfsschritte in einem CUDA-Graphen aus und senkt `CHUNK_SIZE` für Prompt-Logprobs von 1024 auf 128, um Speicher zu sparen.
@@ -80,7 +80,7 @@ Das Rezept lenkt außerdem Experten und Attention auf Kerne, die es auf dem GB10
 
 **Zu den Entwürfen.** Entwürfe sind Vorschläge. Das volle Modell prüft jeden gegen den ganzen Wortschatz; der Bauart nach ändern sie das Tempo, nicht die Verteilung der Antworten.
 
-**Zu „bitgleich“.** Auch ohne unsere Änderungen gibt dieser Server bei Temperatur 0 nicht zweimal denselben Text aus, weil Hummings normaler Modus in wechselnder Reihenfolge summiert. Gleichheit Token für Token lässt sich am ganzen Modell deshalb nicht zeigen. Stattdessen vergleichen wir die Log-Wahrscheinlichkeit jedes geschriebenen Tokens mit dem Wert beim Zurücklesen desselben Textes. Der Abstand blieb im Bereich der älteren Starts: Bei acht Anfragen lag das Mittel über 21.600 Stellen vor der dritten Runde bei 0,052 bis 0,061 und mit ihr bei 0,058 bis 0,059; um mehr als 1 daneben lagen je Start vorher 3 bis 20 Stellen, mit ihr 8 bis 19. Eine feinere Probe vom 28. Dezember (144 Texte, 86.400 Stellen) fand keinen Fehler im Schreibweg: Schreiben gegen Lesen wich um 0,052 (eine Anfrage) und 0,058 (acht) ab, zweimaliges Lesen desselben Textes genauso stark. In 14 längeren Texten wich das Schreiben stärker ab als zweimaliges Lesen (0,049 gegen 0,014 und 0,042 gegen 0,022); ob das Original dasselbe zeigt, ist nicht gemessen.
+**Zu „bitgleich“.** Auch ohne unsere Änderungen gibt dieser Server bei Temperatur 0 nicht zweimal denselben Text aus, weil Hummings normaler Modus in wechselnder Reihenfolge summiert. Gleichheit Token für Token lässt sich am ganzen Modell deshalb nicht zeigen. Stattdessen vergleichen wir die Log-Wahrscheinlichkeit jedes geschriebenen Tokens mit dem Wert beim Zurücklesen desselben Textes. Der Abstand blieb im Bereich der älteren Starts: Bei acht Anfragen lag das Mittel über 21.600 Stellen vor der dritten Runde bei 0,052 bis 0,061 und mit ihr bei 0,058 bis 0,059; um mehr als 1 daneben lagen je Start vorher 3 bis 20 Stellen, mit ihr 8 bis 19. Eine feinere Probe vom 28. Dezember (144 Texte, 86.400 Stellen) fand keinen Fehler im Schreibweg: Schreiben gegen Lesen wich um 0,052 (eine Anfrage) und 0,058 (acht) ab, zweimaliges Lesen desselben Textes genauso stark. In 14 längeren Texten wich das Schreiben stärker ab als zweimaliges Lesen (0,049 gegen 0,014 und 0,042 gegen 0,022); das Original zeigt denselben Abstand zwischen Schreiben und Lesen (0,046 und 0,042, ein Start).
 
 ## 4. Server-Einstellungen, die von Vorgabe oder Rezept abweichen
 
@@ -112,8 +112,7 @@ Dritte Runde (0002, ein Entwurf ab 6 Anfragen, dichte Zustände) gegen den Stand
 | GSM8K, 50 Aufgaben, je Start | 48, 48 | 49, 48 |
 | eigene Rechenaufgaben, 120 | 119 | 119 |
 
-Bei einem der beiden Paare rechneten andere Programme auf dem Prozessor mit. Der Gewinn bei 8 Nutzern und der bei 24.500 Tokens zeigen sich in beiden Paaren. Der bei 330.000 Tokens nicht (7 % schneller im ungestörten, 4 % langsamer im gestörten Paar). Eine Wiederholung bei stillem Rechner ist eingereiht.
-Einen Vergleich des Originals mit dem Endstand in einer Messreihe gibt es noch nicht.
+Bei einem der beiden Paare rechneten andere Programme auf dem Prozessor mit. Der Gewinn bei 8 Nutzern und der bei 24.500 Tokens zeigen sich in beiden Paaren. Der bei 330.000 Tokens nicht (7 % schneller im ungestörten, 4 % langsamer im gestörten Paar). Wiederholt bei stillem Rechner am 28. Dezember, je drei Starts (Stand vor der dritten Runde → dritte Runde): Schritt 22,49 → 22,18 ms, 1 Nutzer 68,1 → 69,2 Tokens/s, 8 Nutzer 212,6 → 241,1, 24.500 Tokens 7,25 → 6,55 s, 82.000 Tokens 24,5 → 22,3 s, 330.000 Tokens 102,7 → 94,0 s. Der Gewinn bei 330.000 Tokens ist also echt.
 
 ## 6. Vierte Runde, im Einsatz seit 28. Dezember, 00:27 Uhr
 
@@ -123,7 +122,7 @@ Einen Vergleich des Originals mit dem Endstand in einer Messreihe gibt es noch n
 | 0012 | Der Server gab das ganze Gespräch aus, um eine Grammatik zu bauen, die es nie liest (vergleiche vLLM #75904) | gleiche Grammatik in 192 von 192 Anfrageformen | 54,5 → 0,2 ms bei 382 Nachrichten (CPU) |
 
 Die erste Annahmeregel für 0011 (Schritt höchstens 2 % länger) fiel wegen der gestörten Zeiten durch. Sie wurde danach geändert in „mehr Tokens pro Sekunde über alle Starts“; diese Regel ist bei 1, 2, 3, 6 und 8 Anfragen erfüllt (+1,9 bis +3,3 %).
-Nach dem Einspielen, ein Start neben anderen Programmen (vorläufig): Schritt 22,19 ms, 8 Nutzer 245,2 Tokens/s, Schreiben gegen Lesen 0,057 und 0,058 wie zuvor.
+Wiederholt bei stillem Rechner, je drei Starts (dritte → vierte Runde): 1 Nutzer 69,2 → 72,3 Tokens/s (+4,5 %), 3 Nutzer 149,2 → 156,6 (+5,0 %), 8 Nutzer 241,1 → 246,0 (+2,0 %); die Spannen überlappen nicht.
 
 ## 7. Versucht und nicht genutzt
 

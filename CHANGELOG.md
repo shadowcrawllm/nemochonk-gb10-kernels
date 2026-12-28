@@ -5,6 +5,9 @@ Kinds of numbers: *measured*, *kernel test*, *calculated*, *provisional* (see RE
 
 ## 2026-12-28
 
+- **Measured from stock to today**, one series, three starts each: 1 user 18.0 (stock, no drafts), 20.0 (stock, 3 drafts), 49.7 (recipe alone), 78.2 tokens/s (round 4). This replaces the starting value of 22.5.
+- **Rounds 3 and 4 repeated on an idle machine**, three starts each; the numbers are no longer provisional. The gain of round 3 at 330,000 tokens, unclear before, is there: 102.7 → 94.0 s.
+- **Question answered:** in long texts stock differs between writing and reading as much as our states do (0.046 and 0.042, one start).
 - **Clarified:** the starting value of 22.5 tokens/s was measured with two drafts and our patch 0004, not with the untouched original. A cleaner comparison with three starts each is queued.
 - **Round 4 in use:** patches 0011 (bug fix in the draft layer) and 0012 (grammar without messages) moved from pending. 0011 passed only after its acceptance rule was changed; both results are in `results/`.
 - **Open question.** In long texts (3,000 tokens) writing and reading differ two to three times as much as two readings of the same text (measured, 14 texts). No error was found. The state before round 3 and stock are to be measured the same way.

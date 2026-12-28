@@ -20,7 +20,7 @@ Klassen: *bitgleich* = gleiche Bits, *Rundung* = gleiche Formel, andere Reihenfo
 
 | Hebel | Was es ist | Ergebnis | Art | Klasse |
 |---|---|---|---|---|
-| 4-Bit-Gewichte, Rezept E32 (0001) | große Tabellen beim Laden auf 4 Bit gerundet | 1 Nutzer 22,5 → 66,9 Tokens/s, 8 Nutzer 120,6 → 218,8, **nicht das Rezept allein**: siehe Hinweis unten | gemessen, je 2 Starts; wird wiederholt | **Näherung** (KL 0,0276 gegen 0,0047 beim Original gegen sich selbst) |
+| 4-Bit-Gewichte, Rezept E32 (0001) | große Tabellen beim Laden auf 4 Bit gerundet | mit 3 Entwürfen auf beiden Seiten: 1 Nutzer 20,0 → 49,7 Tokens/s, 8 Nutzer 114,2 → 158,6; siehe „Vom Original bis heute“ | gemessen, je 3 Starts | **Näherung** (KL 0,0276 gegen 0,0047 beim Original gegen sich selbst) |
 | Nullen-Kernel (0006) | 74 bis 91 % der Eingänge der zweiten Expertentabelle sind genau null (in sechs Schichten gezählt); ihre Spalten werden nicht gelesen | 1 Nutzer +11,5 % (zweite Reihe: +5,8 %), 8 Nutzer +21,2 % | gemessen, je 2 Starts | bitgleich mit Hummings wiederholbarem Modus |
 | **Suchkern mit 4 Köpfen (0008)** | siehe „Lesekopf“ unten | 410.000 Tokens kalt: 166,4–169,9 → 132,8–135,4 s | gemessen, je 3 Läufe | gleiche Werte |
 | Suche auf 16 statt 32 Köpfe aufgefüllt (0007) | erster Schritt zu 0008 | 410.000 Tokens kalt −5,3 %, 16.400 neue Tokens −10,5 %; 98.000 Tokens kein Unterschied | gemessen, je 2 Starts | gleiche Formel |
@@ -30,16 +30,28 @@ Klassen: *bitgleich* = gleiche Bits, *Rundung* = gleiche Formel, andere Reihenfo
 | Ein Entwurf ab 6 Anfragen | bei vielen Anfragen lohnen Entwürfe weniger | 8 Nutzer 219,1 (218,3–219,6) → 233,4 Tokens/s (232,4–235,2) | gemessen, je 3 Starts | Entwürfe |
 | Delta-Schicht, Lesen (0002) | verschmolzene Vorbereitung, keine Kopien | 82.000 Tokens kalt 25,57 (25,49–25,65) → 23,22 s (23,16–23,27) | gemessen, je 3 Starts | bitgleich |
 | Delta-Schicht, Schreiben (0002) | kleine Kerne verschmolzen | Schritt 24,51 (24,42–24,70) → 23,42 ms (23,36–23,51); neben dem zweiten Strom bei 1 Nutzer kein Gewinn mehr | gemessen, je 6 Starts | Rundung |
-| Die letzten drei zusammen, mit dichten Zuständen | dritte Runde, wie eingespielt | 8 Nutzer 217,4 → 244,8 Tokens/s, 24.500 Tokens kalt 7,31 → 6,67 s, 330.000 Tokens unklar | **vorläufig**, je 2 Starts | Rundung |
-| Fehlerbehebung in der Entwurfsschicht (0011) | sie las den Stand nach statt vor der Attention (derselbe Fehler wie vLLM #75718) | Tokens je Schritt +5,0 % (1 Anfrage), +4,5 % (3), +3,9 % (8), in jedem Startpaar; Tokens/s +2 bis +3 % **vorläufig** | gemessen, je 3 Starts | Entwürfe |
+| Die letzten drei zusammen, mit dichten Zuständen | dritte Runde, wie eingespielt | 8 Nutzer 212,6 → 241,1 Tokens/s, 1 Nutzer 68,1 → 69,2, 24.500 Tokens kalt 7,25 → 6,55 s, 330.000 Tokens 102,7 → 94,0 s | gemessen, je 3 Starts | Rundung |
+| Fehlerbehebung in der Entwurfsschicht (0011) | sie las den Stand nach statt vor der Attention (derselbe Fehler wie vLLM #75718) | Tokens/s bei stillem Rechner: 1 Nutzer 69,2 → 72,3 (71,6–72,7), 3 Nutzer 149,2 → 156,6, 8 Nutzer 241,1 → 246,0 (245,5–246,4) | gemessen, je 3 Starts | Entwürfe |
 | Grammatik ohne Nachrichten (0012) | der Server gibt nicht mehr das ganze Gespräch aus, um eine Grammatik zu bauen, die es nie liest | 15,1 → 0,2 ms bei 102 Nachrichten, 54,5 → 0,2 ms bei 382 | gemessen auf der CPU | gleich in 192 von 192 Anfrageformen |
 | Entwurfsschicht füllt beim Lesen nur ihren Cache (0010) | die ausgelassenen Entwürfe würde niemand lesen | 330.000 Tokens kalt 130,7 / 132,6 → 126,2 / 125,5 s | gemessen, je 2 Starts | Ablauf |
 | Parser-Tabellen einmal gebaut (0004) | Server-Code | erstes Token 0,288 (0,287–0,290) → 0,101 s (0,101–0,102) | gemessen, je 3 Starts | bitgleich |
 | Lange Prompts gedrosselt | gelesen wird nur jeden dritten Schritt, solange andere schreiben | vier Chats 3,8 (3,2–4,1) → 7,9 Tokens/s (7,8–8,1), der lange Prompt 47,6 → 50,0 s | gemessen, je 4 Durchgänge | Ablauf |
 | KV-Cache fest auf 16 GiB | Speicher | rund 8 GiB mehr frei, kein Tempo | gemessen | – |
 
-**Hinweis zum Ausgangswert von 22,5 Tokens/s.** Beide Seiten liefen mit zwei Entwürfen und unserem Patch 0004, 22,5 ist also nicht ganz das unberührte Original. Die Seite mit 66,9 enthielt außerdem unsere Patches 0005 bis 0007. Der Autor des Rezepts nennt mit drei Entwürfen und anderen Testfragen 29,3 Tokens/s für das Original und 71,5 für E32.
-Ein Lauf, der den unberührten Fork, das Rezept allein und unseren Stand trennt (je drei Starts), ist eingereiht.
+### Vom Original bis heute
+
+Vier Stände in einer Reihe am 28. Dezember, je drei Starts im Wechsel, stiller Rechner (gemessen, Mittel und Spanne). „Heute“ ist die vierte Runde.
+
+| | Original ohne Entwürfe | Original, 3 Entwürfe | Rezept E32 allein | Runde 4 |
+|---|---|---|---|---|
+| 1 Nutzer, Tokens/s | 18,0 (17,95–18,01) | 20,0 (19,8–20,3) | 49,7 (49,7–49,8) | **78,2** (78,0–78,7) |
+| 8 Nutzer, Tokens/s | 103,3 | 114,2 | 158,6 (157,7–160,2) | **248,4** (247,6–249,6) |
+| 82.000 Tokens kalt | 31,5 s | 32,8 s | 26,7 s | **22,2 s** |
+| erstes Token, kurzer Text | 0,35 s | 0,42 s | 0,32 s | **0,10 s** |
+
+- Gegen das Original ohne Entwürfe: bei einem Nutzer 4,3-mal so schnell. Gegen das Rezept allein: +57 % bei einem Nutzer und bei acht.
+- Tokens je Sekunde hängen vom Text ab, weil Entwürfe mehr oder weniger oft angenommen werden. Vergleiche gelten nur innerhalb einer Reihe.
+- Der Autor des Rezepts nennt 29,3 Tokens/s für das Original und 71,5 für E32, mit anderen Testfragen.
 
 ### Lesekopf
 
@@ -129,10 +141,12 @@ Der Server wiederholt sich nicht Bit für Bit, mit und ohne unsere Änderungen. 
 | 108 kurze, acht Anfragen (64.800) | 0,058 | 0,058 |
 | 2 lange, eine Anfrage (6.000) | 0,049 | 0,014 |
 | 12 lange, acht Anfragen (36.000) | 0,042 | 0,022 |
+| **Original**: 2 lange, eine Anfrage (6.000) | 0,046 | 0,044 |
+| **Original**: 12 lange, acht Anfragen (36.000) | 0,042 | 0,041 |
 
-(gemessen, mittlere Abweichung.) Bei kurzen Texten trägt das Schreiben nichts Sichtbares bei. **Bei langen Texten unterscheiden sich Schreiben und Lesen zwei- bis dreimal so stark wie zwei Lesungen.** Beide nutzen verschiedene Kerne, etwas Unterschied ist also zu erwarten; ob das Original dasselbe zeigt, ist nicht gemessen. Nach einer großen Abweichung blieben 2 der 144 kurzen Anfragen weiter entfernt, von den 14 langen keine.
+(gemessen, mittlere Abweichung.) Bei kurzen Texten trägt das Schreiben nichts Sichtbares bei. Bei langen Texten unterscheiden sich Schreiben und Lesen stärker als zwei Lesungen. **Das Original zeigt denselben Abstand** (ein Start, 28. Dezember); sechs Läufe unserer Stände ergaben 0,026 bis 0,049 (eine Anfrage) und 0,036 bis 0,050 (acht). Bei uns liegen nur zwei Lesungen oft enger beieinander. Grenze: Einzelne Ausreißer waren bei acht Anfragen in unseren Ständen größer (bis 9,9 gegen 3,1). Nach einer großen Abweichung blieben 2 der 144 kurzen Anfragen weiter entfernt, von den 14 langen keine.
 
-Eine Messreihe, die das Original mit dem Endstand vergleicht, gibt es noch nicht. Jede Abweichung vom Original im Einzelnen: [AENDERUNGEN-GEGENUEBER-ORIGINAL.md](AENDERUNGEN-GEGENUEBER-ORIGINAL.md); Rohzusammenfassungen: [results/](results/README.md).
+Jede Abweichung vom Original im Einzelnen: [AENDERUNGEN-GEGENUEBER-ORIGINAL.md](AENDERUNGEN-GEGENUEBER-ORIGINAL.md); Rohzusammenfassungen: [results/](results/README.md).
 
 ## Inhalt, Benutzung, Lizenz
 

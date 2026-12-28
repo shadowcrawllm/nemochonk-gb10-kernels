@@ -59,7 +59,7 @@ What it costs and brings:
 | 1 user | 22.5 tokens/s (22.2–22.8) | 66.9 (66.9–67.0) | measured, 2 starts each, see note |
 | 8 users together | 120.6 (120.4–120.8) | 218.8 (218.6–219.1) | measured, 2 starts each, see note |
 
-Note: in the last three rows both arms used two drafts and patch 0004; the E32 arm also contained 0005, 0006 and 0007. The speed gain is therefore not from the recipe alone, and 22.5 is not quite the untouched original. A run that separates the untouched fork, the recipe alone and our state (three starts each) is queued.
+Note: in the last three rows both arms used two drafts and patch 0004; the E32 arm also contained 0005, 0006 and 0007. The speed gain is therefore not from the recipe alone, and 22.5 is not quite the untouched original. The run that separates them (28 December, three starts each): stock without drafts 18.0, stock with three drafts 20.0, the recipe alone 49.7, round 4 78.2 tokens/s for one user; 103.3, 114.2, 158.6 and 248.4 for eight (other prompts than in the table).
 The task scores show no loss larger than their noise. The KL value does show one: the model answers differently from stock more often than stock differs from itself.
 
 The recipe also routes the expert and attention code to kernels that exist on GB10 (without this the model does not start), computes the experts' activation in a Triton kernel (bit-identical according to the recipe), runs the draft steps in one CUDA graph, and lowers `CHUNK_SIZE` for prompt logprobs from 1024 to 128 to save memory.
@@ -81,7 +81,7 @@ The recipe also routes the expert and attention code to kernels that exist on GB
 
 **About drafts.** Drafts are proposals. The full model checks each one against the whole vocabulary, so by design they change speed, not the distribution of answers.
 
-**About "identical".** Even without our changes, this server does not return the same text twice at temperature 0, because Humming's normal mode sums in varying order. Token-by-token equality therefore cannot be shown for the whole model. Instead we compare the log probability of each written token with the value obtained when the same text is read back. The distance stayed inside the range of the older starts: with eight requests the mean over 21,600 positions was 0.052 to 0.061 before round 3 and 0.058 to 0.059 with it; 3 to 20 positions per start were off by more than 1 before, 8 to 19 with it. A finer test on 28 December (144 texts, 86,400 positions) found no error in the write path: writing against reading differed by 0.052 (one request) and 0.058 (eight), reading the same text twice by just as much. In 14 longer texts writing differed more than two readings did (0.049 against 0.014, and 0.042 against 0.022); whether stock shows the same has not been measured.
+**About "identical".** Even without our changes, this server does not return the same text twice at temperature 0, because Humming's normal mode sums in varying order. Token-by-token equality therefore cannot be shown for the whole model. Instead we compare the log probability of each written token with the value obtained when the same text is read back. The distance stayed inside the range of the older starts: with eight requests the mean over 21,600 positions was 0.052 to 0.061 before round 3 and 0.058 to 0.059 with it; 3 to 20 positions per start were off by more than 1 before, 8 to 19 with it. A finer test on 28 December (144 texts, 86,400 positions) found no error in the write path: writing against reading differed by 0.052 (one request) and 0.058 (eight), reading the same text twice by just as much. In 14 longer texts writing differed more than two readings did (0.049 against 0.014, and 0.042 against 0.022); stock shows the same distance between writing and reading (0.046 and 0.042, one start).
 
 ## 4. Server settings that differ from the defaults or from the recipe
 
@@ -113,8 +113,7 @@ Round 3 (0002, one draft from 6 requests, dense states) against the state before
 | GSM8K, 50 tasks, per start | 48, 48 | 49, 48 |
 | own arithmetic tasks, 120 | 119 | 119 |
 
-Other programs used the CPU during one of the two pairs. The 8-user gain and the 24,500-token gain appear in both pairs. The gain at 330,000 tokens does not (7 % faster in the undisturbed pair, 4 % slower in the disturbed one). A repeat on an idle machine is queued.
-A comparison of stock against the final state in one series does not exist yet.
+Other programs used the CPU during one of the two pairs. The 8-user gain and the 24,500-token gain appear in both pairs. The gain at 330,000 tokens does not (7 % faster in the undisturbed pair, 4 % slower in the disturbed one). Repeated on an idle machine on 28 December, three starts per state (state before round 3 → round 3): step 22.49 → 22.18 ms, 1 user 68.1 → 69.2 tokens/s, 8 users 212.6 → 241.1, 24,500 tokens 7.25 → 6.55 s, 82,000 tokens 24.5 → 22.3 s, 330,000 tokens 102.7 → 94.0 s. The gain at 330,000 tokens is therefore real.
 
 ## 6. Round 4, in use since 28 December, 00:27 CET
 
@@ -124,7 +123,7 @@ A comparison of stock against the final state in one series does not exist yet.
 | 0012 | The server serialised the whole conversation to build a grammar that never reads it (compare vLLM #75904) | identical grammar in 192 of 192 request shapes | 54.5 → 0.2 ms at 382 messages (CPU) |
 
 The first acceptance rule for 0011 (step at most 2 % longer) failed because of the disturbed times. It was changed afterwards to "more tokens per second over all starts"; that rule was met for 1, 2, 3, 6 and 8 requests (+1.9 to +3.3 %).
-After deployment, one start with other programs running (provisional): step 22.19 ms, 8 users 245.2 tokens/s, writing against reading 0.057 and 0.058 as before.
+Repeated on an idle machine, three starts each (round 3 → round 4): 1 user 69.2 → 72.3 tokens/s (+4.5 %), 3 users 149.2 → 156.6 (+5.0 %), 8 users 241.1 → 246.0 (+2.0 %); the ranges do not overlap.
 
 ## 7. Tried and not used
 
