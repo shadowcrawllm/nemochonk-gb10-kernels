@@ -16,7 +16,7 @@ What is new: [CHANGELOG.md](CHANGELOG.md). This repository is updated as we lear
 
 ## Results per lever
 
-State: 28 December 2026, 13:20 CET, after round 5. **Every number is one of four kinds:** *measured* in the whole model, *kernel test* (measured on one kernel, artificial or real
+State: 28 December 2026, 13:27 CET, after round 6. **Every number is one of four kinds:** *measured* in the whole model, *kernel test* (measured on one kernel, artificial or real
 weights, no whole model), *calculated*, or *provisional* (measured while other programs were running; a repeat on an idle machine is queued).
 Brackets give the range over server starts. **Gains overlap and must not be added.** "Step" is one decoding step with one user.
 Classes: *identical* = same bits, *rounding* = same formula, other order of sums, *approximation* = coarser calculation, *scheduling* = other
@@ -29,6 +29,7 @@ timing only, *drafts* = changes only proposals that the full model checks.
 | 4-bit weights, recipe E32 (0001) | large tables rounded to 4 bit at load | with 3 drafts on both sides: 1 user 20.0 → 49.7 tokens/s, 8 users 114.2 → 158.6; see "From stock to today" | measured, 3 starts each | **approximation** (KL 0.0276 against 0.0047 for stock with itself) |
 | Zero-skipping expert kernel (0006) | 74 to 91 % of the inputs to the second expert table are exactly zero (counted in six layers); their columns are not read | 1 user +11.5 % (second series: +5.8 %), 8 users +21.2 % | measured, 2 starts each | identical to Humming's reproducible mode |
 | **Zero-skip without the matrix unit, split (`GX_NULLSPRUNG_B3`)** | when writing with up to 24 rows, 8 small groups per row collect the non-zero inputs and sum only over them | step 22.06 → 21.28 ms (21.15–21.42), 1 user 79.0 → 81.8 tokens/s, 8 users 249.4 → 263.2 (262.6–263.7); reading unchanged | measured, 2 starts each | rounding; no value differed on the real tables at 1 to 16 rows |
+| **Router in 16 bit with a small kernel (0013)** | see "Router" below; the decay table of the Delta layers uses it too | step 22.02 (21.99–22.04) → 21.06 ms (20.99–21.15), 1 user 80.2 → 83.2 tokens/s, 8 users 248.8 → 251.9, 82,000 tokens cold 22.19 → 21.61 s | measured, 4 starts each | rounding |
 | **Search kernel with 4 heads (0008)** | see "Search head" below | 410,000 tokens cold: 166.4–169.9 → 132.8–135.4 s | measured, 3 runs each | identical values |
 | Search padded to 16 instead of 32 heads (0007) | first step towards 0008 | 410,000 tokens cold −5.3 %, 16,400 new tokens −10.5 %; 98,000 tokens no difference | measured, 2 starts each | same formula |
 | Experts on a side stream (0009) | experts run beside attention instead of after it | step 24.56 → 22.39 ms, 1 user +11 %, 8 users equal | measured, 2 starts each | scheduling |
@@ -85,12 +86,12 @@ The sparse attention first searches all earlier tokens and keeps the best 2,048.
 
 ### Router
 
-**Yes, there is a way to improve it, and it is not in use yet.** The router picks 10 of 512 experts in 28 layers. Mistral's fork demands FP32 sums. vLLM has a small kernel that keeps
-the 16-bit weights and sums in FP32, but enables it only for Hopper and datacenter Blackwell. On GB10 the slow general path runs, with FP32 weights: twice the bytes for no extra information.
+**It can be improved, and since round 6 it is in use.** The router picks 10 of 512 experts in 28 layers. Mistral's fork demands FP32 sums. vLLM has a small kernel that keeps
+the 16-bit weights and sums in FP32, but enables it only for Hopper and datacenter Blackwell. On GB10 the slow general path ran, with FP32 weights: twice the bytes for no extra information. Patch 0013 keeps the weights in 16 bit and runs that small kernel for up to 4 rows.
 
 We ran that small kernel on GB10 with the real router weights (kernel test):
 
-| Rows | today | small kernel | distance to FP64, today → small kernel |
+| Rows | before | small kernel | distance to FP64, before → small kernel |
 |---|---|---|---|
 | 1 | 29.4 µs | 13.5 µs | 8.6e-8 → 7.6e-8 |
 | 2 | 35.6 µs | 13.5 µs | 9.7e-8 → 7.7e-8 |
@@ -100,8 +101,8 @@ We ran that small kernel on GB10 with the real router weights (kernel test):
 | 24 | 62.4 µs | 45.1 µs | 1.25e-7 → 1.31e-7 |
 
 - With one user it is about 2.7 times as fast and even slightly closer to the exact result. From 6 rows on it is slightly further away.
-- Used for the decay table of the Delta layers as well (13.0 → 8.7 µs at 3 rows), it could save about 0.8 ms per step, 3.5 % (**calculated**). Part of that may not show, because the router already runs on the side stream.
-- Class: rounding. In a near tie, a different expert can be picked. That is why it needs a quality test. A test in the whole model (12 server starts) is queued.
+- Used for the decay table of the Delta layers as well (13.0 → 8.7 µs at 3 rows), it was calculated to save about 0.8 ms per step. In the whole model it saved 0.96 ms, 4.4 % (measured, 4 starts each).
+- Class: rounding. In a near tie, a different expert can be picked. Quality test, 960 own arithmetic tasks per side: 944 right before, 942 with it; endless loops 15 and 22, 11 of the 22 in a single start. No loss beyond the noise, but smaller ones would not show.
 - **Did not work:** skipping the padding to 512 rows (our switch sat in a code path for several GPUs and did nothing; the gain we first saw was noise). **Ruled out by calculation:** 8-bit router weights (at most 0.2 ms, changes the choice), the router on the CPU (about 4 ms), placing experts that are often chosen together side by side (the read rate does not depend on it: 227 GB/s in 109 pieces, 222 GB/s in 63).
 
 ### Tested, not in use

@@ -5,6 +5,7 @@ Kinds of numbers: *measured*, *kernel test*, *calculated*, *provisional* (see RE
 
 ## 2026-12-28
 
+- **Round 6 in use:** router and decay table in 16 bit on vLLM's small kernel (patch 0013): step 22.02 → 21.06 ms, four starts each. This also ends the FP32 weights of the router, which had only doubled the bytes.
 - **Round 5 in use:** split zero-skip kernel without the matrix unit (`kernels/zero_skip/gx_nullsprung_b3.py`, switch `GX_NULLSPRUNG_B3`): 1 user 79.0 → 81.8 tokens/s, 8 users 249.4 → 263.2, two starts each. The switches `GX_NULLSPRUNG_B1` and `GX_EXPERTEN_KERN` in the same module belong to experiments that brought no gain; their kernels are not included.
 - **Measured from stock to today**, one series, three starts each: 1 user 18.0 (stock, no drafts), 20.0 (stock, 3 drafts), 49.7 (recipe alone), 78.2 tokens/s (round 4). This replaces the starting value of 22.5.
 - **Rounds 3 and 4 repeated on an idle machine**, three starts each; the numbers are no longer provisional. The gain of round 3 at 330,000 tokens, unclear before, is there: 102.7 → 94.0 s.

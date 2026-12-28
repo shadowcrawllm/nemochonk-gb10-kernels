@@ -1,0 +1,89 @@
+diff --git a/vllm/model_executor/layers/fused_moe/router/gate_linear.py b/vllm/model_executor/layers/fused_moe/router/gate_linear.py
+index ffac461..c4f5b96 100644
+--- a/vllm/model_executor/layers/fused_moe/router/gate_linear.py
++++ b/vllm/model_executor/layers/fused_moe/router/gate_linear.py
+@@ -2,6 +2,8 @@
+ # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
+ from functools import cache
+ 
++import os
++
+ import torch
+ from torch.nn.parameter import Parameter
+ 
+@@ -215,10 +217,22 @@ class GateLinear(ReplicatedLinear):
+                 and self.out_dtype == torch.float32
+             )
+ 
++        self._gx_kleiner_kern(self.out_dtype)
+         self._register_ll_fp32w_warmup()
+         if self.allow_bf16x3_router_gemm and is_hopper:
+             self._register_sm90_bf16x3_warmup()
+ 
++    def _gx_kleiner_kern(self, out_dtype) -> None:
++        """GX_ROUTER_LL=N: run up to N rows on the small cuteDSL kernel on the GB10 too;
++        vLLM's device check only admits Hopper and the SM100 family."""
++        n = int(os.environ.get("GX_ROUTER_LL", "0"))
++        if n and self.weight.dtype == torch.bfloat16 and out_dtype == torch.float32:
++            from vllm.model_executor.kernels.linear.cute_dsl.ll_bf16 import is_available
++
++            self.LL_BF16_MAX_TOKENS = n
++            self.allow_ll_bf16_gemm = is_available()
++            logger.info_once("GX_ROUTER_LL: router up to %d rows on ll_bf16 (%s)", n, self.allow_ll_bf16_gemm)
++
+     def _register_sm90_bf16x3_warmup(self) -> None:
+         vllm_config = get_current_vllm_config_or_none()
+         if vllm_config is None:
+@@ -293,6 +307,7 @@ class GateLinear(ReplicatedLinear):
+                 and out_dtype == torch.float32
+             )
+             self._register_ll_fp32w_warmup()
++        self._gx_kleiner_kern(out_dtype)
+ 
+     def _return(
+         self, output: torch.Tensor
+diff --git a/vllm/models/mistral/mistral_large5/nvidia/gdp.py b/vllm/models/mistral/mistral_large5/nvidia/gdp.py
+index 7dddc62..8073c72 100644
+--- a/vllm/models/mistral/mistral_large5/nvidia/gdp.py
++++ b/vllm/models/mistral/mistral_large5/nvidia/gdp.py
+@@ -101,7 +101,7 @@ logger = init_logger(__name__)
+ 
+ # Largest decode batch whose decay/beta projection runs on ll_bf16_gemm rather
+ # than cuBLAS (split-K wins up to 32 rows for ML5's K >= 2048 shapes).
+-LL_BF16_DISPATCH_MAX_TOKENS = 32
++LL_BF16_DISPATCH_MAX_TOKENS = int(os.environ.get("GX_ABKLING_LL", "0")) or 32
+ 
+ # Optional GPU-only kernels: CPU-only environments may lack cuDNN's frontend or
+ # FlashInfer.
+@@ -843,6 +843,7 @@ class MistralGDPAttention(GatedDeltaNetAttention):
+             and (
+                 current_platform.is_device_capability((9, 0))
+                 or current_platform.is_device_capability_family(100)
++                or int(os.environ.get("GX_ABKLING_LL", "0")) > 0  # GB10
+             )
+             and is_ll_bf16_gemm_available()
+             and self.w_decay_beta.weight.dtype == torch.bfloat16
+diff --git a/vllm/models/mistral/mistral_large5/nvidia/moe.py b/vllm/models/mistral/mistral_large5/nvidia/moe.py
+index 990b0d4..402c187 100644
+--- a/vllm/models/mistral/mistral_large5/nvidia/moe.py
++++ b/vllm/models/mistral/mistral_large5/nvidia/moe.py
+@@ -2,6 +2,7 @@
+ # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
+ """Latent shortcut MoE with clamped squared-ReLU activation for Mistral Large 5."""
+ 
++import os
+ from collections.abc import Callable
+ from functools import partial
+ from typing import Literal, assert_never
+@@ -312,7 +313,10 @@ class MistralLatentMoE(nn.Module):
+             hidden_size,
+             num_experts,
+             out_dtype=torch.float32,
+-            force_fp32_compute=True,
++            # GX_ROUTER16=1: the checkpoint's gate weights are BF16; storing them
++            # in FP32 only doubles the bytes. BF16 x BF16 -> FP32 (cuBLAS epilogue)
++            # uses the same numbers and differs in the summation order alone.
++            force_fp32_compute=os.environ.get("GX_ROUTER16", "0") != "1",
+             prefix=f"{prefix}.gate",
+         )
+         self.router_biases: nn.Parameter | None = (

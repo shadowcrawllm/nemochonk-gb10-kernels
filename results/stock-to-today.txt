@@ -1,0 +1,14 @@
+# Ausgangspunkt, Rezept und Alltag im selben Lauf, 28.12.2026 (03:53 bis 06:48, je 3 Starts im Wechsel)
+
+`roh` = Fork ohne Rezept und ohne Entwürfe, `roh3` = dasselbe mit 3 Entwürfen, `rezept` = Rezept E32 ohne eigene Umbauten, `prod` = vierte Runde. Mittel (Spanne).
+
+| Größe | roh | roh3 | rezept | prod |
+|---|---|---|---|---|
+| 1 Nutzer, Tokens/s | 18,0 (17,95–18,01) | 20,0 (19,8–20,3) | 49,7 (49,7–49,8) | 78,2 (78,0–78,7) |
+| Schritt, ms | 55,6 | 88,0 | 35,0 | 22,1 |
+| 8 Nutzer, Tokens/s | 103,3 | 114,2 | 158,6 (157,7–160,2) | 248,4 (247,6–249,6) |
+| 24.500 Tokens kalt, s | 9,08 | 9,43 | 7,64 | 6,54 |
+| 82.000 Tokens kalt, s | 31,5 | 32,8 | 26,7 | 22,2 |
+| erstes Token, kurzer Text, s | 0,350 | 0,419 | 0,315 | 0,096 |
+
+Gegen `roh`: 1 Nutzer 4,3-fach, 8 Nutzer 2,4-fach, Kaltlesen −30 %. Gegen `rezept`: +57 %, +57 %, −17 %. Die frühere Ausgangszahl 22,5 Tokens/s galt mit 2 Entwürfen und einem eigenen Patch.

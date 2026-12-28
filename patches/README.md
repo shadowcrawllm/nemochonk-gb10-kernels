@@ -16,3 +16,4 @@ Against Mistral's vLLM fork at `16916ca8d880553d3fa46e40715654c1b6d2f2c3`. Apply
 | 0010 draft-cache-only | `GX_MTP_NUR_CACHE` ("MTP cache only") | own |
 | 0011 mtp-shortcut-norm | none, bug fix | own, after vLLM #75718 |
 | 0012 grammar-no-messages | none | own, after vLLM #75904 |
+| 0013 router-16-bit | `GX_ROUTER16`, `GX_ROUTER_LL` (rows up to which the router uses the small kernel), `GX_ABKLING_LL` (the same for the decay table) | own switches, kernel from vLLM |

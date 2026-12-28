@@ -18,13 +18,13 @@ Three places matter. In none of them did we raise the precision to FP32, and in 
 
 | Place | Checkpoint / Mistral's intent | What runs here | Who decided |
 |---|---|---|---|
-| **MoE router** (28 layers, picks 10 of 512 experts) | weights stored in 16 bit; the fork demands FP32 computation (`GateLinear(..., out_dtype=float32, force_fp32_compute=True)`) | weights **held** in FP32 and multiplied in FP32 | Mistral's fork. On Hopper and datacenter Blackwell it has special kernels that keep 16-bit weights and sum in FP32. GB10 is neither, so `gate_linear.py` converts the weights to FP32 and uses the general path. |
+| **MoE router** (28 layers, picks 10 of 512 experts) | weights stored in 16 bit; the fork demands FP32 computation (`GateLinear(..., out_dtype=float32, force_fp32_compute=True)`) | since round 6: weights held in **16 bit**, summed in FP32. Before: held and multiplied in FP32 | Mistral's fork. On Hopper and datacenter Blackwell it has special kernels that keep 16-bit weights and sum in FP32. GB10 is neither, so `gate_linear.py` converted the weights to FP32 and used the general path. Patch 0013 opens the special kernel for GB10. |
 | **State of the Delta (linear attention) layers** | FP32, "as the trainer keeps it" (`gdp.py`) | FP32, unchanged | Mistral's fork |
 | **Output layer (logits)** | `params.json` asks for FP32 (`unemb_logits_in_fp32`) | 4-bit weights, result in **16 bit**, then converted to FP32 | the E32 recipe we use. This is **less** precise than stock. |
 
-Why we left the first two alone:
+About the first two:
 
-- **Router.** Converting 16-bit weights to FP32 is exact, so it adds no information; the point is the sum. The router's result is a ranking, and a small error can swap the tenth and eleventh expert (reasoning, not measured). The price is known: 176 MB of reads per token (calculated) and 36.9 µs per call, 1.07 ms per decoding step (measured). A small vLLM kernel that keeps 16-bit weights and sums in FP32 does run on GB10: 13.5 µs per call at 3 rows, and there even slightly closer to the FP64 result (kernel test, see README, "Router"). Until it has passed a quality test in the whole model, today's way stays.
+- **Router.** Converting 16-bit weights to FP32 is exact, so it adds no information; the point is the sum. The router's result is a ranking, and a small error can swap the tenth and eleventh expert (reasoning, not measured). The price is known: 176 MB of reads per token (calculated) and 36.9 µs per call, 1.07 ms per decoding step (measured). A small vLLM kernel that keeps 16-bit weights and sums in FP32 does run on GB10: 13.5 µs per call at 3 rows, and there even slightly closer to the FP64 result (kernel test, see README, "Router"). It passed a test in the whole model (960 tasks per side, 944 and 942 right) and is in use since round 6.
 - **Delta state.** It is carried through the whole conversation, so rounding errors could accumulate (estimate). A 16-bit state would save 1.0 % per step for one user and 2.5 % for eight (calculated). Not used.
 
 What the 16-bit logits do (calculated, rough): between 16 and 32 the 16-bit grid has steps of 0.125, so close candidates can land on the same value; the 4-bit weights add noise of about 0.14 per logit. How much of the total quality loss comes from here is not measured.
@@ -45,7 +45,7 @@ Reason: GB10 is limited by memory bandwidth, and every weight byte not read is t
 | Latent projections of the routed experts | 16 bit | 8 bit (e4m3) | approximation | 3.0 % |
 | **Routed experts** (512 per layer) | 4 bit, trained for it | as shipped | unchanged | 0 |
 | Sparse attention and its search queries | trained for 8 bit | 8 bit | unchanged | 0 |
-| Router | 16 bit | FP32, exact conversion | unchanged | 0 |
+| Router | 16 bit | 16 bit (before round 6: FP32, exact conversion) | unchanged | 0 |
 
 What it costs and brings:
 
@@ -134,6 +134,11 @@ Repeated on an idle machine, three starts each (round 3 → round 4): 1 user 69.
 - **Whole model**, two starts each: 1 user +3.6 %, 8 users +5.5 %, reading unchanged. GSM8K, 50 tasks: 48 and 48 right with it, 48 and 49 without. That finds only coarse losses.
 - After deployment (one start): step 21.22 ms, 8 users 263.2 tokens/s.
 - **Origin:** own code. The idea is not new: tessera and spark.cu contain close relatives (see NOTICE).
+
+## 6b. Round 6, in use since 28 December, 13:27 CET
+
+Patch 0013: the router keeps its 16-bit weights and runs up to 4 rows on vLLM's small kernel, which sums in FP32; the decay table of the Delta layers does the same up to 6 rows. Class: rounding.
+Four starts each, idle machine: step 22.02 → 21.06 ms, 1 user +3.8 %, 8 users +1.3 %, reading 24,500 and 82,000 tokens −3 %. After deployment, together with round 5 (one start): step 20.14 ms, 8 users 267.1 tokens/s.
 
 ## 7. Tried and not used
 

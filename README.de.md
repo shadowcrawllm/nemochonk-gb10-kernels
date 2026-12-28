@@ -12,7 +12,7 @@ Was neu ist: [CHANGELOG.md](CHANGELOG.md). Das Repo wird laufend gepflegt, je Er
 
 ## Ergebnisse je Hebel
 
-Stand: 28. Dezember 2026, 13:20 Uhr, nach der fünften Runde. **Jede Zahl gehört zu einer von vier Arten:** *gemessen* am ganzen Modell, *Kernprobe* (an einem einzelnen Kern gemessen, mit künstlichen oder echten Gewichten, ohne ganzes Modell), *gerechnet* oder *vorläufig* (gemessen, während andere Programme liefen; die Wiederholung bei stillem Rechner ist eingereiht).
+Stand: 28. Dezember 2026, 13:27 Uhr, nach der sechsten Runde. **Jede Zahl gehört zu einer von vier Arten:** *gemessen* am ganzen Modell, *Kernprobe* (an einem einzelnen Kern gemessen, mit künstlichen oder echten Gewichten, ohne ganzes Modell), *gerechnet* oder *vorläufig* (gemessen, während andere Programme liefen; die Wiederholung bei stillem Rechner ist eingereiht).
 Klammern zeigen die Spanne über die Serverstarts. **Gewinne überlappen sich und dürfen nicht addiert werden.** „Schritt“ ist ein Schreibschritt bei einem Nutzer.
 Klassen: *bitgleich* = gleiche Bits, *Rundung* = gleiche Formel, andere Reihenfolge der Summen, *Näherung* = gröbere Rechnung, *Ablauf* = nur anderer Zeitpunkt, *Entwürfe* = ändert nur Vorschläge, die das volle Modell prüft.
 
@@ -23,6 +23,7 @@ Klassen: *bitgleich* = gleiche Bits, *Rundung* = gleiche Formel, andere Reihenfo
 | 4-Bit-Gewichte, Rezept E32 (0001) | große Tabellen beim Laden auf 4 Bit gerundet | mit 3 Entwürfen auf beiden Seiten: 1 Nutzer 20,0 → 49,7 Tokens/s, 8 Nutzer 114,2 → 158,6; siehe „Vom Original bis heute“ | gemessen, je 3 Starts | **Näherung** (KL 0,0276 gegen 0,0047 beim Original gegen sich selbst) |
 | Nullen-Kernel (0006) | 74 bis 91 % der Eingänge der zweiten Expertentabelle sind genau null (in sechs Schichten gezählt); ihre Spalten werden nicht gelesen | 1 Nutzer +11,5 % (zweite Reihe: +5,8 %), 8 Nutzer +21,2 % | gemessen, je 2 Starts | bitgleich mit Hummings wiederholbarem Modus |
 | **Nullen-Kernel ohne Matrixrechenwerk, geteilt (`GX_NULLSPRUNG_B3`)** | beim Schreiben mit bis zu 24 Zeilen sammeln 8 kleine Gruppen je Zeile die Eingänge ungleich null und summieren nur über sie | Schritt 22,06 → 21,28 ms (21,15–21,42), 1 Nutzer 79,0 → 81,8 Tokens/s, 8 Nutzer 249,4 → 263,2 (262,6–263,7); Lesen unverändert | gemessen, je 2 Starts | Rundung; auf den echten Tabellen bei 1 bis 16 Zeilen kein Wert anders |
+| **Router in 16 Bit mit kleinem Kern (0013)** | siehe „Router“ unten; die Abkling-Tabelle der Delta-Schichten nutzt ihn auch | Schritt 22,02 (21,99–22,04) → 21,06 ms (20,99–21,15), 1 Nutzer 80,2 → 83,2 Tokens/s, 8 Nutzer 248,8 → 251,9, 82.000 Tokens kalt 22,19 → 21,61 s | gemessen, je 4 Starts | Rundung |
 | **Suchkern mit 4 Köpfen (0008)** | siehe „Lesekopf“ unten | 410.000 Tokens kalt: 166,4–169,9 → 132,8–135,4 s | gemessen, je 3 Läufe | gleiche Werte |
 | Suche auf 16 statt 32 Köpfe aufgefüllt (0007) | erster Schritt zu 0008 | 410.000 Tokens kalt −5,3 %, 16.400 neue Tokens −10,5 %; 98.000 Tokens kein Unterschied | gemessen, je 2 Starts | gleiche Formel |
 | Experten im zweiten Strom (0009) | Experten laufen neben statt nach der Attention | Schritt 24,56 → 22,39 ms, 1 Nutzer +11 %, 8 Nutzer gleich | gemessen, je 2 Starts | Ablauf |
@@ -78,11 +79,11 @@ Die Sparse-Attention durchsucht zuerst alle früheren Tokens und behält die bes
 
 ### Router
 
-**Ja, es gibt einen Weg, ihn zu verbessern, er ist aber noch nicht im Einsatz.** Der Router wählt in 28 Schichten 10 von 512 Experten. Mistrals Fork verlangt Summen in FP32. vLLM hat einen kleinen Kern, der die 16-Bit-Gewichte behält und in FP32 summiert, schaltet ihn aber nur für Hopper und Rechenzentrums-Blackwell frei. Auf dem GB10 läuft der langsame allgemeine Weg mit FP32-Gewichten: doppelt so viele Bytes ohne zusätzliche Information.
+**Er lässt sich verbessern, und seit der sechsten Runde ist das im Einsatz.** Der Router wählt in 28 Schichten 10 von 512 Experten. Mistrals Fork verlangt Summen in FP32. vLLM hat einen kleinen Kern, der die 16-Bit-Gewichte behält und in FP32 summiert, schaltet ihn aber nur für Hopper und Rechenzentrums-Blackwell frei. Auf dem GB10 lief der langsame allgemeine Weg mit FP32-Gewichten: doppelt so viele Bytes ohne zusätzliche Information. Patch 0013 lässt die Gewichte in 16 Bit und nimmt bis 4 Zeilen diesen kleinen Kern.
 
 Wir haben diesen kleinen Kern auf dem GB10 mit den echten Router-Gewichten laufen lassen (Kernprobe):
 
-| Zeilen | heute | kleiner Kern | Abstand zu FP64, heute → kleiner Kern |
+| Zeilen | vorher | kleiner Kern | Abstand zu FP64, vorher → kleiner Kern |
 |---|---|---|---|
 | 1 | 29,4 µs | 13,5 µs | 8,6e-8 → 7,6e-8 |
 | 2 | 35,6 µs | 13,5 µs | 9,7e-8 → 7,7e-8 |
@@ -92,8 +93,8 @@ Wir haben diesen kleinen Kern auf dem GB10 mit den echten Router-Gewichten laufe
 | 24 | 62,4 µs | 45,1 µs | 1,25e-7 → 1,31e-7 |
 
 - Bei einem Nutzer ist er rund 2,7-mal so schnell und sogar etwas näher am genauen Ergebnis. Ab 6 Zeilen liegt er etwas weiter weg.
-- Auch für die Abkling-Tabelle der Delta-Schichten genutzt (13,0 → 8,7 µs bei 3 Zeilen), könnte er rund 0,8 ms je Schritt sparen, 3,5 % (**gerechnet**). Ein Teil davon kommt womöglich nicht an, weil der Router schon im zweiten Strom läuft.
-- Klasse: Rundung. Bei Fast-Gleichstand kann ein anderer Experte gewählt werden, deshalb braucht es einen Gütetest. Eine Messung im ganzen Modell (12 Serverstarts) ist eingereiht.
+- Auch für die Abkling-Tabelle der Delta-Schichten genutzt (13,0 → 8,7 µs bei 3 Zeilen), sollte er gerechnet rund 0,8 ms je Schritt sparen. Im ganzen Modell waren es 0,96 ms, 4,4 % (gemessen, je 4 Starts).
+- Klasse: Rundung. Bei Fast-Gleichstand kann ein anderer Experte gewählt werden, deshalb der Gütetest mit 960 eigenen Rechenaufgaben je Seite: vorher 944 richtig, damit 942; Endlosschleifen 15 und 22, davon 11 der 22 in einem einzigen Start. Kein Verlust über die Streuung hinaus, kleinere würden aber nicht auffallen.
 - **Nicht geklappt:** das Auffüllen auf 512 Zeilen weglassen (unser Schalter saß in einem Weg für mehrere GPUs und tat nichts, der zuerst gesehene Gewinn war Streuung). **Durch Rechnung ausgeschlossen:** 8-Bit-Gewichte für den Router (höchstens 0,2 ms, ändert die Auswahl), der Router auf der CPU (rund 4 ms), oft gemeinsam gewählte Experten nebeneinander legen (die Leserate hängt nicht daran: 227 GB/s bei 109 Stücken, 222 GB/s bei 63).
 
 ### Geprüft, nicht im Einsatz

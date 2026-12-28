@@ -134,6 +134,11 @@ Wiederholt bei stillem Rechner, je drei Starts (dritte → vierte Runde): 1 Nutz
 - Nach dem Einspielen (ein Start): Schritt 21,22 ms, 8 Nutzer 263,2 Tokens/s.
 - **Herkunft:** eigener Code. Die Idee ist nicht neu: tessera und spark.cu enthalten nahe Verwandte (siehe NOTICE).
 
+## 6b. Sechste Runde, im Einsatz seit 28. Dezember, 13:27 Uhr
+
+Patch 0013: Der Router behält seine 16-Bit-Gewichte und rechnet bis 4 Zeilen mit dem kleinen Kern von vLLM, der in FP32 summiert; die Abkling-Tabelle der Delta-Schichten bis 6 Zeilen ebenso. Klasse: Rundung. Die Angaben zum Router in Abschnitt 1 und 2 beschreiben den Stand davor (Gewichte in FP32 gehalten).
+Je vier Starts, stiller Rechner: Schritt 22,02 → 21,06 ms, 1 Nutzer +3,8 %, 8 Nutzer +1,3 %, Lesen von 24.500 und 82.000 Tokens −3 %. Güte: 960 Rechenaufgaben je Seite, 944 und 942 richtig. Nach dem Einspielen, zusammen mit der fünften Runde (ein Start): Schritt 20,14 ms, 8 Nutzer 267,1 Tokens/s.
+
 ## 7. Versucht und nicht genutzt
 
 - **Router ohne Auffüllen auf 512 Zeilen:** Unser Schalter war wirkungslos. Der Codeweg läuft nur mit mehreren GPUs. Der zuerst gesehene Unterschied war Streuung.

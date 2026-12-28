@@ -11,6 +11,9 @@ Summaries as our scripts wrote them, in German. All prompts were synthetic or fr
 | `gate-round4.txt` | patch 0011 against the changed rule, passed |
 | `kernel-delta-prefill.txt`, `kernel-delta-decode.txt`, `kernel-search-scoring.txt` | kernel tests with artificial inputs |
 | `kernel-router.txt` | small 16-bit kernel for the router (`gate`) and the decay table (`w_decay_beta`) with the real weights, today → new, distance to FP64 |
+| `stock-to-today.txt` | 28 December: fork without drafts (`roh`), with 3 drafts (`roh3`), recipe E32 alone (`rezept`), round 4 (`prod`), three starts each |
+| `round5-split-zero-skip.txt` | split zero-skip kernel (`B3G`) against round 4 (`0`), two starts each |
+| `round6-router.txt` | round 4 (`prod`), 16-bit router (`router16`), the same with the small kernel (`router16k`, in use), four starts each |
 | `write-vs-read-summary.txt` | finer test of the write path, 28 December: writing against reading, and reading against reading; first the short texts, then the long ones |
 
 `model-series.txt` contains arms we did not adopt (`grossseiten` large pages, `stapel4k`/`stapel16k` reading steps, `aktivierung`, `temperatur`).

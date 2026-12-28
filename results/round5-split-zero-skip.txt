@@ -1,0 +1,11 @@
+Mittel Arm B3G gegen Arm 0 (2 gegen 2 Starts):
+  1 Nutzer ms je Schritt: 22.06 -> 21.28 (-3.5 %)
+  1 Nutzer Tokens/s: 79.02 -> 81.84 (+3.6 %)
+  8 Nutzer Schritte/s: 151.81 -> 160.10 (+5.5 %)
+  8 Nutzer Tokens/s: 249.39 -> 263.16 (+5.5 %)
+  Einlesen 400 Tokens, Tokens/s: 1971.96 -> 1935.94 (-1.8 %)
+  Einlesen 1600 Tokens, Tokens/s: 3020.49 -> 3014.91 (-0.2 %)
+  Einlesen 6400 Tokens, Tokens/s: 3679.97 -> 3642.47 (-1.0 %)
+  Einlesen 25000 Tokens, Tokens/s: 3810.68 -> 3813.24 (+0.1 %)
+  Einlesen 100000 Tokens, Tokens/s: 3691.80 -> 3695.20 (+0.1 %)
+
