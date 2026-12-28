@@ -1,7 +1,8 @@
-# nemochonk-gb10-kernels
+# nemochonk-gb10-kernels: faster Mistral 5 Nano on DGX Spark (GB10) with vLLM
 
 Patches and GPU kernels that make **Mistral 5 Nano** (NemoChonk-Nano-95B-A7B-Preview) faster on one **NVIDIA GB10** machine (DGX Spark,
-ASUS Ascent GX10 and relatives), with a full account of what differs from Mistral's original.
+ASUS Ascent GX10 and relatives). CUDA kernels and vLLM patches for local LLM inference: mixture-of-experts, sparse attention,
+Delta linear attention, speculative decoding (MTP) and INT4 weights, with a full account of what differs from Mistral's original.
 
 **Read this first: [What we changed in the model and the server, and why](CHANGES-FROM-STOCK.md)**
 ([deutsch](AENDERUNGEN-GEGENUEBER-ORIGINAL.md)). This README in German: [README.de.md](README.de.md). Short version: the weights are rounded to 4 and 8 bit at load, which is measurably less
