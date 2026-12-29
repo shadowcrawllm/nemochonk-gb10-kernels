@@ -155,7 +155,7 @@ The output layer no longer runs in 4 bit while writing. A sketch of every row (3
 
 - **Class:** closer to stock than before, because the original weights decide. A winner is lost only if its estimate is off by more than five standard deviations; none was lost in 3,740 recorded positions, and 0 of 2,394 tokens differed in the running model.
 - **Not covered:** steps with `min_p`, `top_p`, `top_k`, penalties or logprobs still use the 4-bit output layer.
-- **Whole model**, two starts each, two more follow: 1 user +13.9 %, 2 users +10.4 %, 4 users +6.8 %, 8 users +4.2 % tokens/s.
+- **Whole model**, four starts each: 1 user +14.6 %, 2 users +9.5 %, 4 users +7.2 %, 8 users +4.5 % tokens/s; the step 10.5, 8.3, 5.7 and 4.5 % shorter.
 
 ## 7. Tried and not used
 

@@ -8,12 +8,12 @@ CUDA-Kerne und vLLM-Patches, die **Mistral 5 Nano** (NemoChonk-Nano-95B-A7B-Prev
 
 | Tokens je Sekunde | Original¹ | 4-Bit-Rezept allein¹ | Vor dem Ausgabe-Sieb² | **Jetzt²** |
 |---|---|---|---|---|
-| 1 Nutzer | 18,0 | 49,7 | 91,1 | **103,8** |
-| 2 Nutzer | – | – | 150,9 | **166,6** |
-| 4 Nutzer | – | – | 198,3 | **211,8** |
-| 8 Nutzer | 103,3 | 158,6 | 283,4 | **295,2** |
+| 1 Nutzer | 18,0 | 49,7 | 90,9 | **104,2** |
+| 2 Nutzer | – | – | 151,7 | **166,1** |
+| 4 Nutzer | – | – | 199,2 | **213,5** |
+| 8 Nutzer | 103,3 | 158,6 | 283,3 | **296,0** |
 
-Mittel über mehrere Serverstarts auf stillem Rechner. ¹ und ² sind zwei getrennte Messreihen (drei und zwei Starts je Spalte). Tokens je Sekunde hängen vom Text ab, vergleichen lässt sich nur innerhalb einer Reihe.
+Mittel über mehrere Serverstarts auf stillem Rechner. ¹ und ² sind zwei getrennte Messreihen (drei und vier Starts je Spalte). Tokens je Sekunde hängen vom Text ab, vergleichen lässt sich nur innerhalb einer Reihe.
 
 ### Genauigkeit
 
@@ -47,7 +47,7 @@ In der Reihenfolge, in der wir sie gebaut haben, jeweils am ganzen Modell gegen 
 | Fehler in der Entwurfsschicht behoben | – | 241,1 → 246,0 |
 | Multiplizieren überspringen, Router in 16 Bit | 22,0 → 20,1 ms | 248,8 → 267,1 |
 | Fauler Delta-Zustand, Skalen in 2 Bit | 20,4 → 20,2 ms | 268,4 → 282,4 |
-| Ausgabe-Sieb | 20,2 → 18,1 ms | 283,4 → 295,2 |
+| Ausgabe-Sieb | 20,2 → 18,1 ms | 283,3 → 296,0 |
 
 Jede Zeile ist eine eigene Messreihe, benachbarte Werte passen deshalb nicht genau aneinander. Entwürfe, Server-Code und Suchkern wirken an anderer Stelle, ihre Zahlen stehen unten.
 
@@ -127,8 +127,8 @@ Jede Zeile ist eine eigene Messreihe, benachbarte Werte passen deshalb nicht gen
 - **Was:** Zu jedem Token gibt es einen kleinen Steckbrief: 32 Hauptrichtungen in 4 Bit und 1.536 Vorzeichen. Daraus folgt eine obere Schranke: Wie gut kann dieses Token höchstens sein? Liegt sie unter dem besten genauen Wert bisher, kann es nicht gewinnen, und seine Zeile wird nie gelesen. Übrig bleiben rund 100 Zeilen, die genau gerechnet werden, mit den 16-Bit-Originalgewichten.
 - **Ziehen:** Bei Temperatur 1 könnte jedes Token gezogen werden, scheinbar braucht man also alle Zeilen. Der Zufall lässt sich aber vorher ziehen, eine Zahl je Token, und auf die Bewertung addieren. Dann gibt es einen festen Sieger, und das Sieb kann ihn suchen. Das Ergebnis hat dieselbe Verteilung wie gewöhnliches Ziehen.
 - **Auch die Entwürfe:** Die Entwurfsschicht wählt ihre Vorschläge mit demselben Sieb.
-- **Ergebnis:** 1 Nutzer: Schritt 20,2 → 18,1 ms, 91,1 → 103,8 Tokens/s; 8 Nutzer 283,4 → 295,2 Tokens/s.
-- **Prüfung:** Im laufenden Modell wichen 0 von 2.394 Tokens von der genauen Rechnung ab. Die ersetzte 4-Bit-Tabelle hätte 70 davon anders gewählt, dieser Schritt ist also schneller und zugleich näher am Original. Eigene Rechenaufgaben 119 → 120 von 120, Werkzeugaufrufe 96 von 96 auf beiden Seiten.
+- **Ergebnis:** 1 Nutzer: Schritt 20,2 → 18,1 ms, 90,9 → 104,2 Tokens/s; 8 Nutzer 283,3 → 296,0 Tokens/s.
+- **Prüfung:** Im laufenden Modell wichen 0 von 2.394 Tokens von der genauen Rechnung ab. Die ersetzte 4-Bit-Tabelle hätte 70 davon anders gewählt, dieser Schritt ist also schneller und zugleich näher am Original. Bei Texten ohne Logprobs sank der Abstand zum Original von 0,047 auf 0,037. Eigene Rechenaufgaben 237 → 236 von 240, Werkzeugaufrufe 192 von 192 auf beiden Seiten.
 - **Grenzen:** Die Schranke lässt fünf Standardabweichungen Platz. Ein verlorener Sieger ist damit sehr selten, ein Beweis ist es nicht; an 3.740 aufgenommenen Stellen ging keiner verloren. Schritte mit `min_p`, `top_p`, `top_k`, Strafen oder Logprobs lesen weiter die ganze Tabelle.
 - **Code:** `kernels/output_sieve/`, `kernels/parts/gx_ausgabe.py`, `kernels/parts/gx_kopf.py`
 
@@ -136,20 +136,27 @@ Spannen, Zahl der Starts, Kernproben und Fehlversuche: [DETAILS.de.md](DETAILS.d
 
 ## So benutzt man es
 
-Nötig sind ein Rechner mit GB10, das Container-Abbild `vllm/vllm-omni:nightly-f6e0087788a977e906200deb77e2605f5a9ca5d1` (Humming 0.1.20) und ein CUDA-13-Übersetzer, der `sm_121a` kennt.
+Nötig sind ein DGX Spark oder ein anderer Rechner mit GB10 und Docker, rund 60 GB freier Plattenplatz für das Abbild und die [Gewichte des Modells](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview).
 
-1. **Fork installieren** mit dem [Rezept E32](https://github.com/tonyd2wild/Mistral5-NemoChonk-Nano-DGX-Spark). Es enthält 0001 schon.
-2. **Patches anwenden**, im eigenen Ordner des Forks (er muss ein eigenes Git-Repo sein, sonst überspringt `git apply` alles ohne Meldung):
-   `for p in /pfad/zu/diesem/repo/patches/000[2-9]*.diff /pfad/zu/diesem/repo/patches/001*.diff; do git apply "$p"; done`
-3. **Sieb bauen:** `kernels/output_sieve/build.sh`
-4. **Token-Liste** für den kleinen Entwurfskopf mit `tools/make_draft_ids.py` erzeugen.
-5. **Hauptrichtungen rechnen**, einmalig: Server mit `GX_SPEICHER_KUNDEN=gx_mitschnitt` und `GX_MITSCHNITT=/ein/pfad/vectors.pt` starten, ein paar Texte schreiben lassen, bis die Datei da ist, dann
-   `python kernels/output_sieve/make_directions.py vectors.pt /pfad/zum/modell alle kernels/output_sieve/richtungen.pt`
-6. **Container starten** mit `--env-file config/deployed.env`, den Schaltern aus `config/serve-args.txt` und den Einhängungen `kernels` → `/kernels`, `config` → `/config`, eigene Token-Liste → `/draft-ids.json`.
+```bash
+git clone https://github.com/shadowcrawllm/nemochonk-gb10-kernels && cd nemochonk-gb10-kernels
+export MODEL_DIR=/pfad/zu/NemoChonk-Nano-95B-A7B-Preview
 
-Die Patches lassen sich sauber auf eine frische Kopie des Forks anwenden. Der ganze Aufbau aus diesem Repo ist noch nicht von Anfang bis Ende getestet.
+scripts/install.sh      # holt den vLLM-Fork, wendet die Patches an, baut die Umgebung
+scripts/calibrate.sh    # einmalig: baut das Ausgabe-Sieb und rechnet seine Hauptrichtungen
+scripts/start.sh        # OpenAI-kompatibler Server auf http://127.0.0.1:8000
+scripts/check.sh        # Läuft der Server, und ist jeder Teil wirklich aktiv?
+```
 
-**Nur für diese Versionen.** Die Kerne lesen Hummings innere Ablage der Gewichte; ab CUDA 13.2 legt Humming die Expertentabellen anders ab.
+- **Auf Wunsch:** `scripts/install.sh --draft-ids DATEI` schaltet den kleinen Entwurfskopf ein. Die Liste baut `tools/make_draft_ids.py` aus eigenen Texten.
+- **Einstellungen:** `NEMO_HOME` (Ort der Installation), `PORT`, `HOST` und `API_KEY_FILE`. Der Server ist nur vom eigenen Rechner erreichbar, solange `HOST` nicht geändert wird.
+- **Teile abschalten:** Jeder Teil hat einen Schalter in `config/deployed.env`, erklärt in der [Patchliste](patches/README.md).
+- **Versionen sind festgelegt.** Die Skripte halten an, wenn Abbild, Humming oder Fork nicht zu den Kernen passen.
+
+## Andere Hardware, andere Modelle
+
+Die Kerne sind für den GB10 und dieses Modell geschrieben, die Ideen dahinter nicht. [PORTING.md](PORTING.md) (englisch) zeigt, was sich übertragen lässt, welche Größen zu ändern sind und wie man das Ergebnis prüft.
+Der Code lässt sich auch mit einem Programmieragenten wie Claude portieren; ein Prompt für den Anfang steht dort.
 
 ## Wo der Code ist
 
@@ -160,6 +167,7 @@ Die Patches lassen sich sauber auf eine frische Kopie des Forks anwenden. Der ga
 | `kernels/zero_skip/` | Expertenkerne: Nullen überspringen und Skalen in 2 Bit |
 | `kernels/search_head/` | Suchkern mit 4 Köpfen |
 | `kernels/parts/` | zur Laufzeit geladene Module: Sieb, Entwurfskopf, Delta-Zustand, Textband, Speicher |
+| `scripts/` | installieren, kalibrieren, starten, prüfen |
 | `config/` | unsere Schalter und Serverargumente |
 | `checks/`, `results/` | Vergleiche neu gegen alt, Rohzusammenfassungen |
 | [DETAILS.de.md](DETAILS.de.md), [AENDERUNGEN-GEGENUEBER-ORIGINAL.md](AENDERUNGEN-GEGENUEBER-ORIGINAL.md), [CHANGELOG.md](CHANGELOG.md) | jede Messung, jede Abweichung vom Original, was neu ist |

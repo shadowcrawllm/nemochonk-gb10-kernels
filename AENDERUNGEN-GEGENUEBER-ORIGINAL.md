@@ -154,7 +154,7 @@ Die Ausgabeschicht läuft beim Schreiben nicht mehr in 4 Bit. Ein Steckbrief jed
 
 - **Klasse:** näher am Original als vorher, weil die Originalgewichte entscheiden. Ein Sieger geht nur verloren, wenn seine Schätzung um mehr als fünf Standardabweichungen danebenliegt; an 3.740 aufgenommenen Stellen ging keiner verloren, im laufenden Modell wichen 0 von 2.394 Tokens ab.
 - **Nicht erfasst:** Schritte mit `min_p`, `top_p`, `top_k`, Strafen oder Logprobs nutzen weiter die Ausgabeschicht in 4 Bit.
-- **Ganzes Modell**, je zwei Starts, zwei weitere folgen: 1 Nutzer +13,9 %, 2 Nutzer +10,4 %, 4 Nutzer +6,8 %, 8 Nutzer +4,2 % Tokens/s.
+- **Ganzes Modell**, je vier Starts: 1 Nutzer +14,6 %, 2 Nutzer +9,5 %, 4 Nutzer +7,2 %, 8 Nutzer +4,5 % Tokens/s; der Schritt 10,5, 8,3, 5,7 und 4,5 % kürzer.
 
 ## 7. Versucht und nicht genutzt
 

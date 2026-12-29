@@ -1,0 +1,29 @@
+## Guete der Schreibkerne: Abstand zum Original (KL je Token, Text vom Arm geschrieben, vom Original nachgelesen)
+  heute     acht  0.0398 (95 %: 0.0360 bis 0.0435), 108465 Tokens in 96 Texten, Stellen mit Abstand ueber 3: 34
+  heute     eins  0.0385 (95 %: 0.0310 bis 0.0470), 23127 Tokens in 20 Texten, Stellen mit Abstand ueber 3: 6
+  heute     lang  0.0419 (95 %: 0.0348 bis 0.0488), 15337 Tokens in 16 Texten, Stellen mit Abstand ueber 3: 8
+  heute     alle  0.0398 (95 %: 0.0367 bis 0.0430), 146929 Tokens in 132 Texten, Stellen mit Abstand ueber 3: 48
+  heute     ohne  Original findet die Tokens mit 0.698 nats, mit Logprobs geschrieben 0.656 (Unterschied nur auffaellig, wenn er groesser ist als beim Arm original)
+  neu       acht  0.0415 (95 %: 0.0379 bis 0.0452), 108438 Tokens in 96 Texten, Stellen mit Abstand ueber 3: 50
+  neu       eins  0.0398 (95 %: 0.0313 bis 0.0483), 22786 Tokens in 20 Texten, Stellen mit Abstand ueber 3: 5
+  neu       lang  0.0349 (95 %: 0.0264 bis 0.0431), 14489 Tokens in 16 Texten, Stellen mit Abstand ueber 3: 6
+  neu       alle  0.0406 (95 %: 0.0375 bis 0.0437), 145713 Tokens in 132 Texten, Stellen mit Abstand ueber 3: 61
+  neu       ohne  Original findet die Tokens mit 0.648 nats, mit Logprobs geschrieben 0.694 (Unterschied nur auffaellig, wenn er groesser ist als beim Arm original)
+
+## Aufgaben
+  heute     Zahlenaufgaben 237 von 240 richtig, Schleifen 0, Fehler 0, Tokens je Aufgabe 1124
+  heute     Werkzeugaufrufe 192 von 192 richtig; sonst {}
+  neu       Zahlenaufgaben 236 von 240 richtig, Schleifen 3, Fehler 0, Tokens je Aufgabe 1014
+  neu       Werkzeugaufrufe 192 von 192 richtig; sonst {}
+
+## Ohne Logprobs (nur so laeuft das Sieb mit): -log p minus Entropie des Originals, je Token
+  heute  kurz  +0.0475 (95 %: +0.0412 bis +0.0540), 215718 Tokens in 192 Texten, sehr unwahrscheinlich (p unter 0,1 %): 1540
+  neu    kurz  +0.0375 (95 %: +0.0324 bis +0.0426), 215360 Tokens in 192 Texten, sehr unwahrscheinlich (p unter 0,1 %): 1419
+  Unterschied kurz: -0.0099 (95 %: -0.0177 bis -0.0025)
+  heute  lang  +0.0350 (95 %: +0.0174 bis +0.0553), 14462 Tokens in 16 Texten, sehr unwahrscheinlich (p unter 0,1 %): 75
+  neu    lang  +0.0225 (95 %: +0.0110 bis +0.0332), 14698 Tokens in 16 Texten, sehr unwahrscheinlich (p unter 0,1 %): 86
+  Unterschied lang: -0.0126 (95 %: -0.0344 bis +0.0086)
+  heute  alle  +0.0467 (95 %: +0.0408 bis +0.0528), 230180 Tokens in 208 Texten, sehr unwahrscheinlich (p unter 0,1 %): 1615
+  neu    alle  +0.0366 (95 %: +0.0318 bis +0.0414), 230058 Tokens in 208 Texten, sehr unwahrscheinlich (p unter 0,1 %): 1505
+  Unterschied alle: -0.0101 (95 %: -0.0179 bis -0.0022)
+URTEIL GUETE OHNE LOGPROBS: nicht schlechter als heute
