@@ -40,17 +40,16 @@ In the order we built them, each measured in the whole model against the state b
 
 | | Decoding step, 1 user | 8 users, tokens/s |
 |---|---|---|
-| 1 4-bit recipe | – | 114.2 → 158.6 |
-| 2 drafts, 3 server code | – | – |
-| 4 zero-skip | – | 179.6 → 218.6 |
-| 6 side stream | 24.6 → 22.4 ms | 218.0 → 221.5 |
-| 7 Delta layers, one draft from 6 requests | 22.5 → 22.2 ms | 212.6 → 241.1 |
-| 2 bug fix in the drafts | – | 241.1 → 246.0 |
-| 8 multiplications, 9 router | 22.0 → 20.1 ms | 248.8 → 267.1 |
-| 10 less writing, smaller scales | 20.4 → 20.2 ms | 268.4 → 282.4 |
-| 11 output sieve | 20.2 → 18.1 ms | 283.4 → 295.2 |
+| 4-bit recipe | – | 114.2 → 158.6 |
+| Skip zeros in the experts | – | 179.6 → 218.6 |
+| Experts on a side stream | 24.6 → 22.4 ms | 218.0 → 221.5 |
+| Merged Delta kernels, one draft from 6 requests on | 22.5 → 22.2 ms | 212.6 → 241.1 |
+| Bug fix in the draft layer | – | 241.1 → 246.0 |
+| Skip the multiplications, router in 16 bit | 22.0 → 20.1 ms | 248.8 → 267.1 |
+| Lazy Delta state, 2-bit scales | 20.4 → 20.2 ms | 268.4 → 282.4 |
+| Output sieve | 20.2 → 18.1 ms | 283.4 → 295.2 |
 
-Every row is a separate series, so neighbouring rows do not line up exactly. The search kernel (5) speeds up reading long texts and does not show here.
+Every row is a separate series, so neighbouring rows do not line up exactly. Drafts, server code and the search kernel help elsewhere and have their numbers below.
 
 ### 1. Smaller weights: the 4-bit recipe
 

@@ -40,17 +40,16 @@ In der Reihenfolge, in der wir sie gebaut haben, jeweils am ganzen Modell gegen 
 
 | | Schreibschritt, 1 Nutzer | 8 Nutzer, Tokens/s |
 |---|---|---|
-| 1 4-Bit-Rezept | – | 114,2 → 158,6 |
-| 2 Entwürfe, 3 Server-Code | – | – |
-| 4 Nullen überspringen | – | 179,6 → 218,6 |
-| 6 zweiter Strom | 24,6 → 22,4 ms | 218,0 → 221,5 |
-| 7 Delta-Schichten, ein Entwurf ab 6 Anfragen | 22,5 → 22,2 ms | 212,6 → 241,1 |
-| 2 behobener Fehler bei den Entwürfen | – | 241,1 → 246,0 |
-| 8 Multiplizieren, 9 Router | 22,0 → 20,1 ms | 248,8 → 267,1 |
-| 10 weniger schreiben, kleinere Skalen | 20,4 → 20,2 ms | 268,4 → 282,4 |
-| 11 Ausgabe-Sieb | 20,2 → 18,1 ms | 283,4 → 295,2 |
+| 4-Bit-Rezept | – | 114,2 → 158,6 |
+| Nullen in den Experten überspringen | – | 179,6 → 218,6 |
+| Experten im zweiten Strom | 24,6 → 22,4 ms | 218,0 → 221,5 |
+| Verschmolzene Delta-Kerne, ein Entwurf ab 6 Anfragen | 22,5 → 22,2 ms | 212,6 → 241,1 |
+| Fehler in der Entwurfsschicht behoben | – | 241,1 → 246,0 |
+| Multiplizieren überspringen, Router in 16 Bit | 22,0 → 20,1 ms | 248,8 → 267,1 |
+| Fauler Delta-Zustand, Skalen in 2 Bit | 20,4 → 20,2 ms | 268,4 → 282,4 |
+| Ausgabe-Sieb | 20,2 → 18,1 ms | 283,4 → 295,2 |
 
-Jede Zeile ist eine eigene Messreihe, benachbarte Werte passen deshalb nicht genau aneinander. Der Suchkern (5) beschleunigt das Lesen langer Texte und taucht hier nicht auf.
+Jede Zeile ist eine eigene Messreihe, benachbarte Werte passen deshalb nicht genau aneinander. Entwürfe, Server-Code und Suchkern wirken an anderer Stelle, ihre Zahlen stehen unten.
 
 ### 1. Kleinere Gewichte: das 4-Bit-Rezept
 
