@@ -30,7 +30,7 @@ timing only, *drafts* = changes only proposals that the full model checks.
 | Zero-skipping expert kernel (0006) | 74 to 91 % of the inputs to the second expert table are exactly zero (counted in six layers); their columns are not read | 1 user +11.5 % (second series: +5.8 %), 8 users +21.2 % | measured, 2 starts each | identical to Humming's reproducible mode |
 | **Zero-skip without the matrix unit, split (`GX_NULLSPRUNG_B3`)** | when writing with up to 24 rows, 8 small groups per row collect the non-zero inputs and sum only over them | step 22.06 → 21.28 ms (21.15–21.42), 1 user 79.0 → 81.8 tokens/s, 8 users 249.4 → 263.2 (262.6–263.7); reading unchanged | measured, 2 starts each | rounding; no value differed on the real tables at 1 to 16 rows |
 | **Router in 16 bit with a small kernel (0013)** | see "Router" below; the decay table of the Delta layers uses it too | step 22.02 (21.99–22.04) → 21.06 ms (20.99–21.15), 1 user 80.2 → 83.2 tokens/s, 8 users 248.8 → 251.9, 82,000 tokens cold 22.19 → 21.61 s | measured, 4 starts each | rounding |
-| **Round 7: three parts for writing (0014 to 0016)** | see "Round 7" below | step, 8 users 47.3 → 44.6 ms, 1 user no proven change; 1 user 89.9 (89.2–90.5) → 92.9 tokens/s (92.2–93.5), 4 users 186.5 → 201.5, 8 users 268.7 (266.8–270.6) → 282.9 (282.4–283.3); **24,500 tokens cold 6.40 → 6.58 s, slower** | **provisional**: measured together, 2 starts each, more to follow | rounding |
+| **Round 7: three parts for writing (0014 to 0016)** | see "Round 7" below | step, 8 users 47.2 → 44.6 ms, 1 user 20.4 → 20.2 ms; 4 users 187.1 (184.6–189.0) → 199.6 tokens/s (196.8–203.4), 8 users 268.4 (266.8–270.6) → 282.4 (281.0–283.3); tokens/s with 1 and 2 users not proven; 24,500 tokens cold 6.43 → 6.54 s, not proven | measured together, 4 starts each | rounding |
 | **Search kernel with 4 heads (0008)** | see "Search head" below | 410,000 tokens cold: 166.4–169.9 → 132.8–135.4 s | measured, 3 runs each | identical values |
 | Search padded to 16 instead of 32 heads (0007) | first step towards 0008 | 410,000 tokens cold −5.3 %, 16,400 new tokens −10.5 %; 98,000 tokens no difference | measured, 2 starts each | same formula |
 | Experts on a side stream (0009) | experts run beside attention instead of after it | step 24.56 → 22.39 ms, 1 user +11 %, 8 users equal | measured, 2 starts each | scheduling |
@@ -64,7 +64,7 @@ Four states in one series on 28 December, three starts each in alternating order
 
 ### Round 7
 
-**Provisional: only two starts per side. More measuring rounds will follow, and the numbers here will be replaced, also if they turn out worse.**
+Measured with four starts per side, two on 28 and two on 29 December. These numbers replace the provisional ones from the first two starts. "Not proven" means that the ranges of the two sides overlap.
 
 Three parts, measured only together. We cannot say how much each one contributes in the whole model.
 
@@ -74,10 +74,14 @@ Three parts, measured only together. We cannot say how much each one contributes
 | Both expert tables with 2-bit scales (0015, `gx_experten_dicht.py`) | fewer bytes per expert, no information lost. First table and activation in one kernel, from 5 rows on; second table up to 32 rows | kernel test: second table at 3 / 16 rows 43.5 → 37.9 µs / 210.5 → 181.4 µs, first table at 6 / 16 rows 283 → 269 µs / 643 → 623 µs. No bit differs from Humming's reproducible mode (first) and from our split kernel (second) |
 | Text tape (0016, `gx_textband.py`) | each text section is tokenized once, the model's own tokens come back unchanged, the prefix cache hashes raw bytes | same tokens in the test. Acts before the first token; the gain at 300,000 tokens (0.07 to 0.27 s) is only calculated |
 
-- Two users: step 27.4 → 26.3 ms, tokens/s +1.8 % with overlapping ranges, so not proven. Four users: step 38.0 → 36.5 ms.
-- One user: our two evaluations of the same runs give 20.4 → 20.3 ms and 20.2 → 20.3 ms per step, so no gain is proven where the kernel tests promised 0.41 ms. The +3.3 % tokens/s comes mostly from drafts being accepted more often in these texts, which these parts should not change. Count on less.
-- **Quality:** distance to stock on texts written by each state 0.0386 (95 % interval 0.0342–0.0435) → 0.0388 (0.0346–0.0431), own arithmetic tasks 117 → 118 of 120, endless loops 1 → 2, tool calls 96 of 96 on both sides. Both states exceed the budget of 0.028 we set ourselves.
-- **The acceptance rule was changed** after the first of the two measuring rounds. The old rule also counted tokens per step, which depends on the text, and would have failed this round (8 users, 1.59 → 1.58). The new one looks at the time per step. Both verdicts are in `results/round7-speed.txt`.
+- Four and eight users: step 38.1 → 36.5 ms and 47.2 → 44.6 ms, tokens/s +6.7 % and +5.2 %.
+- Two users: step 27.4 → 26.4 ms; tokens/s 149.2 (144.6–152.0) → 152.2 (150.8–154.6), not proven.
+- One user: step 20.4 → 20.2 ms, about half of the 0.41 ms the kernel tests promised. A second step test with other prompts shows the same gain, 20.2 → 20.0 ms. Our quality script computes the step in another way and does not separate the two sides (20.3 → 20.2 ms), because of one start. Tokens/s 90.2 (89.2–91.7) → 92.5 (88.3–96.0), not proven: they depend on how many drafts a text lets through. The +3.3 % we first reported did not hold.
+- Reading cold: 24,500 tokens 6.43 (6.39–6.53) → 6.54 s (6.45–6.61), not proven, but slower in 3 of 4 rounds; 82,000 tokens 21.55 → 21.60 s, not proven.
+- **Quality:** distance to stock on texts written by each state 0.0404 (95 % interval 0.0372–0.0436) → 0.0403 (0.0375–0.0436), own arithmetic tasks 236 → 235 of 240, tool calls 192 of 192 on both sides. Both states exceed the budget of 0.028 we set ourselves.
+- **Repetition counter, corrected:** we used to report its marks as "endless loops". That was wrong. It marked 1 → 6 of the 240 answers here, and all of them ended by themselves and were right. The same holds for all 65 marks in 4,560 stored answers.
+- **Answers that do not end:** what the counter missed is one arithmetic task that hit the limit of 16,000 tokens in 13 of 52 tries. It happened before round 7 too: 1 of 4 tries in round 6, 2 of 4 in round 7, 0 of 4 with stock. Too few to compare; a larger test is queued.
+- **The acceptance rule was changed** after the first of the two measuring rounds. The old rule also counted tokens per step, which depends on the text, and would have failed this round after two starts per side (8 users, 1.59 → 1.58). The new one looks at the time per step. With four starts the round passes both. Both verdicts are in `results/round7-speed.txt`.
 - **The first deployment was rolled back** by its own check: 21.05 ms per step and 266 tokens/s with 8 users, while a CPU job ran next to it. Without that job the second attempt passed (one start): 20.10 ms and 278 tokens/s. That the job was the cause is likely, not proven.
 - Extra memory: about 1.2 GB (0.33 measured for the log, 0.87 calculated for the scales).
 
@@ -122,7 +126,7 @@ We ran that small kernel on GB10 with the real router weights (kernel test):
 
 - With one user it is about 2.7 times as fast and even slightly closer to the exact result. From 6 rows on it is slightly further away.
 - Used for the decay table of the Delta layers as well (13.0 → 8.7 µs at 3 rows), it was calculated to save about 0.8 ms per step. In the whole model it saved 0.96 ms, 4.4 % (measured, 4 starts each).
-- Class: rounding. In a near tie, a different expert can be picked. Quality test, 960 own arithmetic tasks per side: 944 right before, 942 with it; endless loops 15 and 22, 11 of the 22 in a single start. No loss beyond the noise, but smaller ones would not show.
+- Class: rounding. In a near tie, a different expert can be picked. Quality test, 960 own arithmetic tasks per side: 944 right before, 942 with it; answers marked by our repetition counter 15 and 22, 11 of the 22 in a single start; all of them ended by themselves and were right. No loss beyond the noise, but smaller ones would not show.
 - **Did not work:** skipping the padding to 512 rows (our switch sat in a code path for several GPUs and did nothing; the gain we first saw was noise). **Ruled out by calculation:** 8-bit router weights (at most 0.2 ms, changes the choice), the router on the CPU (about 4 ms), placing experts that are often chosen together side by side (the read rate does not depend on it: 227 GB/s in 109 pieces, 222 GB/s in 63).
 
 ### Tested, not in use
@@ -152,7 +156,7 @@ We ran that small kernel on GB10 with the real router weights (kernel test):
 |---|---|---|
 | Large memory pages | step 24.55 ms, base 24.67: no difference | measured, 2 starts |
 | Reading steps of 4,096 tokens | 82,000 tokens 27.0 instead of 25.6 s | measured, 3 starts |
-| Lower temperature, `min_p`, `top_p` | temperature 1.0 alone: 176 of 180 right, 3 endless loops. With `min_p` 0.02: 168 and 15. `top_p` 0.95: 170 and 12. Temperature 0.7: 163 and 24 | measured |
+| Lower temperature, `min_p`, `top_p` | temperature 1.0 alone: 176 of 180 right, 3 answers marked by our repetition counter (we did not check whether they ended by themselves). With `min_p` 0.02: 168 and 15. `top_p` 0.95: 170 and 12. Temperature 0.7: 163 and 24 | measured |
 | Dropping earlier reasoning text from the conversation | 10.6 % more time, because the model wrote more; tasks were too easy to judge quality | measured, 6 pairs |
 | Both expert tables in one kernel, for writing | identical, but 100 to 180 % of today's time | kernel test |
 | Zero-skip that also skips the arithmetic of empty groups | 4 to 17 % **slower** at 1 and 3 rows | kernel test |

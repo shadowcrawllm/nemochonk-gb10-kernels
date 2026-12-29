@@ -1,26 +1,28 @@
-Starts: heute 2, Stapel 2 (D E T)
-   1 Chats ms je Schritt      heute 20.39 / 20.43   Stapel 20.29 / 20.23   -0.7 % besser
-   1 Chats Tokens/s           heute 89.24 / 90.53   Stapel 93.46 / 92.25   +3.3 % besser
-   1 Chats Tokens je Schritt  heute 1.82 / 1.85   Stapel 1.90 / 1.87   +2.5 % besser
-   2 Chats ms je Schritt      heute 27.51 / 27.29   Stapel 26.31 / 26.27   -4.1 % besser
-   2 Chats Tokens/s           heute 152.00 / 144.59   Stapel 151.14 / 150.78   +1.8 % (Bereiche ueberlappen)
-   2 Chats Tokens je Schritt  heute 2.09 / 1.97   Stapel 1.99 / 1.98   -2.3 % (Bereiche ueberlappen)
-   4 Chats ms je Schritt      heute 37.87 / 38.07   Stapel 36.53 / 36.40   -4.0 % besser
-   4 Chats Tokens/s           heute 188.34 / 184.62   Stapel 199.57 / 203.45   +8.1 % besser
-   4 Chats Tokens je Schritt  heute 1.78 / 1.76   Stapel 1.82 / 1.85   +3.8 % besser
-   8 Chats ms je Schritt      heute 46.93 / 47.69   Stapel 44.64 / 44.49   -5.8 % besser
-   8 Chats Tokens/s           heute 270.58 / 266.81   Stapel 282.44 / 283.33   +5.3 % besser
-   8 Chats Tokens je Schritt  heute 1.59 / 1.59   Stapel 1.58 / 1.58   -0.8 % schlechter
-   24.500 Tokens kalt, s        heute 6.39 / 6.41   Stapel 6.61 / 6.54
-   82.000 Tokens kalt, s        heute 21.53 / 21.57   Stapel 21.57 / 21.69
-   1 Chats Zeit bis fertig, s  heute 7.94 / 7.82   Stapel 7.58 / 7.67   -3.2 % besser  [gerechnet]
-   2 Chats Zeit bis fertig, s  heute 9.30 / 9.77   Stapel 9.35 / 9.37   -1.9 % (Bereiche ueberlappen)  [gerechnet]
-   4 Chats Zeit bis fertig, s  heute 14.96 / 15.26   Stapel 14.12 / 13.85   -7.4 % besser  [gerechnet]
-   8 Chats Zeit bis fertig, s  heute 20.79 / 21.08   Stapel 19.91 / 19.85   -5.0 % besser  [gerechnet]
-   1 Chats: gewonnen 0.15 ms (Spannweite 0.06), Summe der Einzelerwartungen 0.41 ms -> WENIGER als erwartet
-   8 Chats: gewonnen 2.75 ms (Spannweite 0.77), Summe der Einzelerwartungen 2.57 ms -> wie erwartet oder mehr
-URTEIL TEMPO alte Regel: SCHLECHTER bei [(8, 'je')]
+Starts: heute 4, Stapel 4 (D E T)
+   1 Chats ms je Schritt      heute 20.39 / 20.43 / 20.40 / 20.42   Stapel 20.29 / 20.23 / 20.19 / 20.22   -0.9 % besser
+   1 Chats Tokens/s           heute 89.24 / 90.53 / 91.70 / 89.50   Stapel 93.46 / 92.25 / 88.25 / 96.01   +2.5 % (Bereiche ueberlappen)
+   1 Chats Tokens je Schritt  heute 1.82 / 1.85 / 1.87 / 1.83   Stapel 1.90 / 1.87 / 1.78 / 1.94   +1.6 % (Bereiche ueberlappen)
+   2 Chats ms je Schritt      heute 27.51 / 27.29 / 27.38 / 27.42   Stapel 26.31 / 26.27 / 26.52 / 26.39   -3.8 % besser
+   2 Chats Tokens/s           heute 152.00 / 144.59 / 151.51 / 148.77   Stapel 151.14 / 150.78 / 154.61 / 152.19   +2.0 % (Bereiche ueberlappen)
+   2 Chats Tokens je Schritt  heute 2.09 / 1.97 / 2.07 / 2.04   Stapel 1.99 / 1.98 / 2.05 / 2.01   -1.8 % (Bereiche ueberlappen)
+   4 Chats ms je Schritt      heute 37.87 / 38.07 / 38.12 / 38.44   Stapel 36.53 / 36.40 / 36.32 / 36.55   -4.4 % besser
+   4 Chats Tokens/s           heute 188.34 / 184.62 / 186.63 / 189.01   Stapel 199.57 / 203.45 / 196.77 / 198.64   +6.7 % besser
+   4 Chats Tokens je Schritt  heute 1.78 / 1.76 / 1.78 / 1.82   Stapel 1.82 / 1.85 / 1.79 / 1.82   +2.0 % (Bereiche ueberlappen)
+   8 Chats ms je Schritt      heute 46.93 / 47.69 / 47.06 / 47.01   Stapel 44.64 / 44.49 / 44.66 / 44.65   -5.4 % besser
+   8 Chats Tokens/s           heute 270.58 / 266.81 / 267.66 / 268.75   Stapel 282.44 / 283.33 / 282.71 / 281.03   +5.2 % besser
+   8 Chats Tokens je Schritt  heute 1.59 / 1.59 / 1.57 / 1.58   Stapel 1.58 / 1.58 / 1.58 / 1.57   -0.5 % (Bereiche ueberlappen)
+   24.500 Tokens kalt, s        heute 6.39 / 6.41 / 6.40 / 6.53   Stapel 6.61 / 6.54 / 6.56 / 6.45
+   82.000 Tokens kalt, s        heute 21.53 / 21.57 / 21.53 / 21.58   Stapel 21.57 / 21.69 / 21.58 / 21.58
+   1 Chats Zeit bis fertig, s  heute 7.94 / 7.82 / 7.72 / 7.91   Stapel 7.58 / 7.67 / 8.02 / 7.38   -2.4 % (Bereiche ueberlappen)  [gerechnet]
+   2 Chats Zeit bis fertig, s  heute 9.30 / 9.77 / 9.33 / 9.50   Stapel 9.35 / 9.37 / 9.14 / 9.28   -2.0 % (Bereiche ueberlappen)  [gerechnet]
+   4 Chats Zeit bis fertig, s  heute 14.96 / 15.26 / 15.09 / 14.91   Stapel 14.12 / 13.85 / 14.31 / 14.18   -6.2 % besser  [gerechnet]
+   8 Chats Zeit bis fertig, s  heute 20.79 / 21.08 / 21.01 / 20.93   Stapel 19.91 / 19.85 / 19.89 / 20.01   -4.9 % besser  [gerechnet]
+   1 Chats: gewonnen 0.18 ms (Spannweite 0.10), Summe der Einzelerwartungen 0.41 ms -> WENIGER als erwartet
+   8 Chats: gewonnen 2.56 ms (Spannweite 0.77), Summe der Einzelerwartungen 2.57 ms -> wie erwartet oder mehr
+URTEIL TEMPO alte Regel: BESTANDEN
 URTEIL TEMPO neue Regel: BESTANDEN
+
+Zweiter Schritt-Test, 1 Chat, 12 andere Fragen, ms je Schritt: heute 20.22 / 20.17 / 20.19 / 20.25   Stapel 20.06 / 19.99 / 20.04 / 20.00
 
 Nachpruefung nach dem Einspielen, 29.12.2026, je ein Start
 1. Anlauf, CPU-Auftrag daneben, zurueckgenommen: nach dem Einspielen: Schritt 21.05 ms (Messung: heute 20.19, Stapel 20.02), 8 Nutzer 266.5 Tokens/s -> SCHLECHT

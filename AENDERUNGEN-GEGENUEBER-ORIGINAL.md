@@ -54,7 +54,7 @@ Was es kostet und bringt:
 | Gleiche erste Wahl wie das Original | 97,7 % (Rezept) | 95,1 % | gemessen, ein Lauf |
 | GSM-Hard, 400 Aufgaben | 336 richtig | 337 richtig | gemessen, je ein Lauf |
 | MGSM deutsch, 250 Aufgaben | 232 richtig | 234 richtig | gemessen, je ein Lauf |
-| Eigene Rechenaufgaben, 240 | 238 richtig, 1 Endlosschleife | 234 richtig, 2 Endlosschleifen | gemessen, je 2 Starts |
+| Eigene Rechenaufgaben, 240 | 238 richtig, 1 vom Wiederholungszähler markiert | 234 richtig, 2 markiert (alle 3 hörten von selbst auf und waren richtig) | gemessen, je 2 Starts |
 | 1 Nutzer | 22,5 Tokens/s (22,2–22,8) | 66,9 (66,9–67,0) | gemessen, je 2 Starts, siehe Hinweis |
 | 8 Nutzer zusammen | 120,6 (120,4–120,8) | 218,8 (218,6–219,1) | gemessen, je 2 Starts, siehe Hinweis |
 
@@ -94,7 +94,7 @@ Das Rezept lenkt außerdem Experten und Attention auf Kerne, die es auf dem GB10
 | `--gpu-memory-utilization` | 0,70 (Rezept: 0,75) | Speicher wird mit anderen Programmen geteilt | – |
 | Attention des Bildteils | `TORCH_SDPA` | der mitgelieferte Kern lädt mit dem Treiber des Rezepts nicht | aus dem Rezept |
 | Telemetrie | aus | Privatsphäre | – |
-| Abtastung | Temperatur 1,0, kein `min_p`, kein `top_p` | Mistral empfiehlt `min_p 0.005`, das haben wir nicht getestet. Mit `min_p 0.02` gab es 15 statt 3 Endlosschleifen in 180 Antworten | gemessen, 180 Antworten je Wert |
+| Abtastung | Temperatur 1,0, kein `min_p`, kein `top_p` | Mistral empfiehlt `min_p 0.005`, das haben wir nicht getestet. Mit `min_p 0.02` markierte unser Wiederholungszähler 15 statt 3 von 180 Antworten; ob sie von selbst aufhörten, haben wir nicht geprüft | gemessen, 180 Antworten je Wert |
 
 Ein kleiner Vorschalter entfernt `chat_template`-Felder aus Anfragen, weil der Weg über den Mistral-Tokenizer sie ablehnt. Er gehört nicht zu diesem Repo.
 
@@ -146,7 +146,7 @@ Patches 0014 bis 0016 mit `kernels/parts/` und `kernels/zero_skip/gx_experten_di
 - **Delta-Zustand:** weiter FP32. Ein voller Zustand wird nur alle paar Tokens geschrieben (`GX_DELTA_FAUL=4`), dazwischen werden die letzten Tokens mit denselben Befehlen nachgespielt. 69.485.568 Kacheln im laufenden Modell verglichen, keine falsche Zahl. Nahe an Blockgrenzen wird jeder Zustand wie bisher geschrieben, weil der Präfix-Cache ihn dort liest. Klasse: bitgleich.
 - **Expertentabellen:** Die Skalen sind auf 2 Bit gepackt, mit Ausweichweg für die wenigen, die nicht passen; jede Tabelle wird beim Laden ausgepackt und verglichen. Die erste Tabelle (5 bis 32 Zeilen) gleicht Bit für Bit Hummings wiederholbarem Modus, der selbst in den letzten Bits von Hummings Vorgabe abweicht. Klasse: Rundung.
 - **Textband:** Schon gesehener Text behält seine Tokens. Mit `GX_TEXTBAND_EIGEN=1` kommt die eigene Antwort des Modells mit genau den Tokens zurück, die es geschrieben hat; selten sind das andere, als der Zerleger für denselben Text wählen würde. Die Hashkette des Präfix-Cache nutzt andere Hashes, weiter SHA-256. Klasse: gleicher Text, selten andere Tokens.
-- **Ganzes Modell, vorläufig**, je zwei Starts, weitere folgen: 1 Nutzer +3,3 %, 4 Nutzer +8,1 %, 8 Nutzer +5,3 % Tokens/s; 24.500 Tokens kalt 2,7 % langsamer. Güte, die geänderte Abnahmeregel und das zurückgenommene erste Einspielen: README, „Runde 7“.
+- **Ganzes Modell**, je vier Starts: 4 Nutzer +6,7 %, 8 Nutzer +5,2 % Tokens/s; bei 1 und 2 Nutzern ist nur der kürzere Schritt belegt (−0,9 % und −3,8 %). 24.500 Tokens kalt 1,7 % langsamer, nicht belegt. Güte, die geänderte Abnahmeregel und das zurückgenommene erste Einspielen: README, „Runde 7“.
 
 ## 7. Versucht und nicht genutzt
 

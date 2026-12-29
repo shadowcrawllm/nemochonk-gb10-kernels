@@ -5,6 +5,8 @@ Kinds of numbers: *measured*, *kernel test*, *calculated*, *provisional* (see RE
 
 ## 2026-12-29
 
+- **Round 7 measured again, no longer provisional:** four starts each. 4 users 187.1 → 199.6 tokens/s, 8 users 268.4 → 282.4. The step is shorter at every load (1 user −0.9 %, 2 users −3.8 %, 4 users −4.4 %, 8 users −5.4 %), but tokens/s with 1 and 2 users are not proven; the +3.3 % for 1 user did not hold. 24,500 tokens cold 6.43 → 6.54 s, not proven. Distance to stock 0.0404 → 0.0403. With four starts the round also passes the old acceptance rule.
+- **Correction, "endless loops":** our counter marks repeated text, not answers that never end. All 65 answers it marked in 4,560 stored ones ended by themselves and were right. What it missed: one arithmetic task ran into the limit of 16,000 tokens in 13 of 52 tries, also before round 7. A larger test of rounds 6 and 7 is queued.
 - **Round 7 marked as provisional:** two starts per side are too few for the small differences at 1 and 2 users. More measuring rounds will follow.
 - **Round 7 in use:** Delta state with a lazy base image, both expert tables with 2-bit scales, text tape (patches 0014 to 0016). Measured together, two starts each: 1 user 89.9 → 92.9 tokens/s, 4 users 186.5 → 201.5, 8 users 268.7 → 282.9; 2 users not proven; 24,500 tokens cold 6.40 → 6.58 s, slower. Distance to stock 0.0386 → 0.0388. The acceptance rule was changed after the first measuring round, by the old one it would have failed. The first deployment was rolled back by its own check, the second passed.
 

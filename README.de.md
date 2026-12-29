@@ -24,7 +24,7 @@ Klassen: *bitgleich* = gleiche Bits, *Rundung* = gleiche Formel, andere Reihenfo
 | Nullen-Kernel (0006) | 74 bis 91 % der Eingänge der zweiten Expertentabelle sind genau null (in sechs Schichten gezählt); ihre Spalten werden nicht gelesen | 1 Nutzer +11,5 % (zweite Reihe: +5,8 %), 8 Nutzer +21,2 % | gemessen, je 2 Starts | bitgleich mit Hummings wiederholbarem Modus |
 | **Nullen-Kernel ohne Matrixrechenwerk, geteilt (`GX_NULLSPRUNG_B3`)** | beim Schreiben mit bis zu 24 Zeilen sammeln 8 kleine Gruppen je Zeile die Eingänge ungleich null und summieren nur über sie | Schritt 22,06 → 21,28 ms (21,15–21,42), 1 Nutzer 79,0 → 81,8 Tokens/s, 8 Nutzer 249,4 → 263,2 (262,6–263,7); Lesen unverändert | gemessen, je 2 Starts | Rundung; auf den echten Tabellen bei 1 bis 16 Zeilen kein Wert anders |
 | **Router in 16 Bit mit kleinem Kern (0013)** | siehe „Router“ unten; die Abkling-Tabelle der Delta-Schichten nutzt ihn auch | Schritt 22,02 (21,99–22,04) → 21,06 ms (20,99–21,15), 1 Nutzer 80,2 → 83,2 Tokens/s, 8 Nutzer 248,8 → 251,9, 82.000 Tokens kalt 22,19 → 21,61 s | gemessen, je 4 Starts | Rundung |
-| **Runde 7: drei Teile fürs Schreiben (0014 bis 0016)** | siehe „Runde 7“ unten | Schritt, 8 Nutzer 47,3 → 44,6 ms, 1 Nutzer keine belegte Änderung; 1 Nutzer 89,9 (89,2–90,5) → 92,9 Tokens/s (92,2–93,5), 4 Nutzer 186,5 → 201,5, 8 Nutzer 268,7 (266,8–270,6) → 282,9 (282,4–283,3); **24.500 Tokens kalt 6,40 → 6,58 s, langsamer** | **vorläufig**: zusammen gemessen, je 2 Starts, weitere folgen | Rundung |
+| **Runde 7: drei Teile fürs Schreiben (0014 bis 0016)** | siehe „Runde 7“ unten | Schritt, 8 Nutzer 47,2 → 44,6 ms, 1 Nutzer 20,4 → 20,2 ms; 4 Nutzer 187,1 (184,6–189,0) → 199,6 Tokens/s (196,8–203,4), 8 Nutzer 268,4 (266,8–270,6) → 282,4 (281,0–283,3); Tokens/s bei 1 und 2 Nutzern nicht belegt; 24.500 Tokens kalt 6,43 → 6,54 s, nicht belegt | zusammen gemessen, je 4 Starts | Rundung |
 | **Suchkern mit 4 Köpfen (0008)** | siehe „Lesekopf“ unten | 410.000 Tokens kalt: 166,4–169,9 → 132,8–135,4 s | gemessen, je 3 Läufe | gleiche Werte |
 | Suche auf 16 statt 32 Köpfe aufgefüllt (0007) | erster Schritt zu 0008 | 410.000 Tokens kalt −5,3 %, 16.400 neue Tokens −10,5 %; 98.000 Tokens kein Unterschied | gemessen, je 2 Starts | gleiche Formel |
 | Experten im zweiten Strom (0009) | Experten laufen neben statt nach der Attention | Schritt 24,56 → 22,39 ms, 1 Nutzer +11 %, 8 Nutzer gleich | gemessen, je 2 Starts | Ablauf |
@@ -58,7 +58,7 @@ Vier Stände in einer Reihe am 28. Dezember, je drei Starts im Wechsel, stiller 
 
 ### Runde 7
 
-**Vorläufig: nur zwei Starts je Seite. Weitere Messrunden folgen, und die Zahlen hier werden ersetzt, auch wenn sie schlechter ausfallen.**
+Gemessen mit vier Starts je Seite, zwei am 28. und zwei am 29. Dezember. Diese Zahlen ersetzen die vorläufigen aus den ersten zwei Starts. „Nicht belegt“ heißt, dass sich die Bereiche beider Seiten überlappen.
 
 Drei Teile, nur zusammen gemessen. Wie viel jeder einzelne im ganzen Modell beiträgt, können wir nicht sagen.
 
@@ -68,10 +68,14 @@ Drei Teile, nur zusammen gemessen. Wie viel jeder einzelne im ganzen Modell beit
 | Beide Expertentabellen mit Skalen in 2 Bit (0015, `gx_experten_dicht.py`) | weniger Bytes je Experte, ohne Verlust an Information. Erste Tabelle samt Aktivierung in einem Kern, ab 5 Zeilen; zweite Tabelle bis 32 Zeilen | Kernprobe: zweite Tabelle bei 3 / 16 Zeilen 43,5 → 37,9 µs / 210,5 → 181,4 µs, erste Tabelle bei 6 / 16 Zeilen 283 → 269 µs / 643 → 623 µs. Kein Bit anders als Hummings wiederholbarer Modus (erste) und als unser geteilter Kern (zweite) |
 | Textband (0016, `gx_textband.py`) | jeder Textabschnitt wird nur einmal in Tokens zerlegt, die eigenen Tokens des Modells kommen unverändert zurück, der Präfix-Cache hasht Rohbytes | gleiche Tokens im Test. Wirkt vor dem ersten Token; der Gewinn bei 300.000 Tokens (0,07 bis 0,27 s) ist nur gerechnet |
 
-- Zwei Nutzer: Schritt 27,4 → 26,3 ms, Tokens/s +1,8 % bei überlappenden Bereichen, also nicht belegt. Vier Nutzer: Schritt 38,0 → 36,5 ms.
-- Ein Nutzer: Unsere zwei Auswertungen derselben Läufe ergeben 20,4 → 20,3 ms und 20,2 → 20,3 ms je Schritt, ein Gewinn ist also nicht belegt; die Kernproben versprachen 0,41 ms. Die +3,3 % Tokens/s kommen vor allem daher, dass in diesen Texten mehr Entwürfe angenommen wurden, was diese Teile nicht ändern sollten. Man rechne mit weniger.
-- **Güte:** Abstand zum Original auf selbst geschriebenen Texten 0,0386 (95-%-Bereich 0,0342–0,0435) → 0,0388 (0,0346–0,0431), eigene Rechenaufgaben 117 → 118 von 120, Endlosschleifen 1 → 2, Werkzeugaufrufe 96 von 96 auf beiden Seiten. Beide Stände überschreiten unsere selbst gesetzte Grenze von 0,028.
-- **Die Abnahmeregel wurde geändert**, nach der ersten der zwei Messrunden. Die alte zählte auch Tokens je Schritt, die vom Text abhängen, und hätte diese Runde durchfallen lassen (8 Nutzer, 1,59 → 1,58). Die neue sieht auf die Zeit je Schritt. Beide Urteile stehen in `results/round7-speed.txt`.
+- Vier und acht Nutzer: Schritt 38,1 → 36,5 ms und 47,2 → 44,6 ms, Tokens/s +6,7 % und +5,2 %.
+- Zwei Nutzer: Schritt 27,4 → 26,4 ms; Tokens/s 149,2 (144,6–152,0) → 152,2 (150,8–154,6), nicht belegt.
+- Ein Nutzer: Schritt 20,4 → 20,2 ms, etwa die Hälfte der 0,41 ms, die die Kernproben versprachen. Ein zweiter Schritt-Test mit anderen Fragen zeigt denselben Gewinn, 20,2 → 20,0 ms. Unser Güteskript rechnet den Schritt anders und trennt die beiden Seiten nicht (20,3 → 20,2 ms), wegen eines Starts. Tokens/s 90,2 (89,2–91,7) → 92,5 (88,3–96,0), nicht belegt: Sie hängen davon ab, wie viele Entwürfe ein Text durchlässt. Die zuerst gemeldeten +3,3 % haben sich nicht bestätigt.
+- Kalt lesen: 24.500 Tokens 6,43 (6,39–6,53) → 6,54 s (6,45–6,61), nicht belegt, aber in 3 von 4 Runden langsamer; 82.000 Tokens 21,55 → 21,60 s, nicht belegt.
+- **Güte:** Abstand zum Original auf selbst geschriebenen Texten 0,0404 (95-%-Bereich 0,0372–0,0436) → 0,0403 (0,0375–0,0436), eigene Rechenaufgaben 236 → 235 von 240, Werkzeugaufrufe 192 von 192 auf beiden Seiten. Beide Stände überschreiten unsere selbst gesetzte Grenze von 0,028.
+- **Wiederholungszähler, berichtigt:** Seine Treffer haben wir bisher „Endlosschleifen“ genannt. Das war falsch. Er markierte hier 1 → 6 der 240 Antworten, und alle hörten von selbst auf und waren richtig. Dasselbe gilt für alle 65 Treffer in 4.560 gespeicherten Antworten.
+- **Antworten, die nicht enden:** Was der Zähler übersah, ist eine Rechenaufgabe, die in 13 von 52 Versuchen an die Grenze von 16.000 Tokens lief. Das gab es auch vor Runde 7: 1 von 4 Versuchen in Runde 6, 2 von 4 in Runde 7, 0 von 4 mit dem Original. Zu wenige für einen Vergleich; eine größere Probe ist eingereiht.
+- **Die Abnahmeregel wurde geändert**, nach der ersten der zwei Messrunden. Die alte zählte auch Tokens je Schritt, die vom Text abhängen, und hätte diese Runde nach zwei Starts je Seite durchfallen lassen (8 Nutzer, 1,59 → 1,58). Die neue sieht auf die Zeit je Schritt. Mit vier Starts besteht die Runde beide. Beide Urteile stehen in `results/round7-speed.txt`.
 - **Das erste Einspielen nahm sich selbst zurück:** 21,05 ms je Schritt und 266 Tokens/s bei 8 Nutzern, während ein CPU-Auftrag danebenlief. Ohne ihn bestand der zweite Anlauf (ein Start): 20,10 ms und 278 Tokens/s. Dass der Auftrag die Ursache war, ist wahrscheinlich, nicht bewiesen.
 - Zusätzlicher Speicher: rund 1,2 GB (0,33 gemessen für die Mitschrift, 0,87 gerechnet für die Skalen).
 
@@ -114,7 +118,7 @@ Wir haben diesen kleinen Kern auf dem GB10 mit den echten Router-Gewichten laufe
 
 - Bei einem Nutzer ist er rund 2,7-mal so schnell und sogar etwas näher am genauen Ergebnis. Ab 6 Zeilen liegt er etwas weiter weg.
 - Auch für die Abkling-Tabelle der Delta-Schichten genutzt (13,0 → 8,7 µs bei 3 Zeilen), sollte er gerechnet rund 0,8 ms je Schritt sparen. Im ganzen Modell waren es 0,96 ms, 4,4 % (gemessen, je 4 Starts).
-- Klasse: Rundung. Bei Fast-Gleichstand kann ein anderer Experte gewählt werden, deshalb der Gütetest mit 960 eigenen Rechenaufgaben je Seite: vorher 944 richtig, damit 942; Endlosschleifen 15 und 22, davon 11 der 22 in einem einzigen Start. Kein Verlust über die Streuung hinaus, kleinere würden aber nicht auffallen.
+- Klasse: Rundung. Bei Fast-Gleichstand kann ein anderer Experte gewählt werden, deshalb der Gütetest mit 960 eigenen Rechenaufgaben je Seite: vorher 944 richtig, damit 942; von unserem Wiederholungszähler markierte Antworten 15 und 22, davon 11 der 22 in einem einzigen Start; alle hörten von selbst auf und waren richtig. Kein Verlust über die Streuung hinaus, kleinere würden aber nicht auffallen.
 - **Nicht geklappt:** das Auffüllen auf 512 Zeilen weglassen (unser Schalter saß in einem Weg für mehrere GPUs und tat nichts, der zuerst gesehene Gewinn war Streuung). **Durch Rechnung ausgeschlossen:** 8-Bit-Gewichte für den Router (höchstens 0,2 ms, ändert die Auswahl), der Router auf der CPU (rund 4 ms), oft gemeinsam gewählte Experten nebeneinander legen (die Leserate hängt nicht daran: 227 GB/s bei 109 Stücken, 222 GB/s bei 63).
 
 ### Geprüft, nicht im Einsatz
@@ -144,7 +148,7 @@ Wir haben diesen kleinen Kern auf dem GB10 mit den echten Router-Gewichten laufe
 |---|---|---|
 | Große Speicherseiten | Schritt 24,55 ms, Basis 24,67: kein Unterschied | gemessen, 2 Starts |
 | Leseschritte von 4.096 Tokens | 82.000 Tokens 27,0 statt 25,6 s | gemessen, 3 Starts |
-| Niedrigere Temperatur, `min_p`, `top_p` | Temperatur 1,0 allein: 176 von 180 richtig, 3 Endlosschleifen. Mit `min_p` 0,02: 168 und 15. `top_p` 0,95: 170 und 12. Temperatur 0,7: 163 und 24 | gemessen |
+| Niedrigere Temperatur, `min_p`, `top_p` | Temperatur 1,0 allein: 176 von 180 richtig, 3 von unserem Wiederholungszähler markierte Antworten (ob sie von selbst aufhörten, haben wir nicht geprüft). Mit `min_p` 0,02: 168 und 15. `top_p` 0,95: 170 und 12. Temperatur 0,7: 163 und 24 | gemessen |
 | Früheren Denktext aus dem Gespräch weglassen | 10,6 % mehr Zeit, weil das Modell mehr schrieb; die Aufgaben waren zu leicht für ein Urteil über die Güte | gemessen, 6 Paare |
 | Beide Expertentabellen in einem Kern, beim Schreiben | bitgleich, aber 100 bis 180 % der heutigen Zeit | Kernprobe |
 | Nullen-Kernel, der auch die Rechnung leerer Gruppen überspringt | 4 bis 17 % **langsamer** bei 1 und 3 Zeilen | Kernprobe |

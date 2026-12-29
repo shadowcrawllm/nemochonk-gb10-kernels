@@ -55,7 +55,7 @@ What it costs and brings:
 | Same first choice as stock | 97.7 % (recipe) | 95.1 % | measured, one run |
 | GSM-Hard, 400 tasks | 336 right | 337 right | measured, one run each |
 | MGSM German, 250 tasks | 232 right | 234 right | measured, one run each |
-| Own arithmetic tasks, 240 | 238 right, 1 endless loop | 234 right, 2 endless loops | measured, 2 starts each |
+| Own arithmetic tasks, 240 | 238 right, 1 marked by our repetition counter | 234 right, 2 marked (all 3 ended by themselves and were right) | measured, 2 starts each |
 | 1 user | 22.5 tokens/s (22.2–22.8) | 66.9 (66.9–67.0) | measured, 2 starts each, see note |
 | 8 users together | 120.6 (120.4–120.8) | 218.8 (218.6–219.1) | measured, 2 starts each, see note |
 
@@ -95,7 +95,7 @@ The recipe also routes the expert and attention code to kernels that exist on GB
 | `--gpu-memory-utilization` | 0.70 (recipe: 0.75) | shared memory with other programs | – |
 | Vision encoder attention | `TORCH_SDPA` | the shipped kernel does not load with the recipe's driver | from the recipe |
 | Telemetry | off | privacy | – |
-| Sampling | temperature 1.0, no `min_p`, no `top_p` | Mistral recommends `min_p 0.005`, which we did not test. With `min_p 0.02` we saw 15 endless loops in 180 answers instead of 3 | measured, 180 answers per setting |
+| Sampling | temperature 1.0, no `min_p`, no `top_p` | Mistral recommends `min_p 0.005`, which we did not test. With `min_p 0.02` our repetition counter marked 15 of 180 answers instead of 3; we did not check whether they ended by themselves | measured, 180 answers per setting |
 
 A small proxy in front of the server removes `chat_template` fields from requests, because the Mistral tokenizer path rejects them. It is not part of this repository.
 
@@ -147,7 +147,7 @@ Patches 0014 to 0016 with `kernels/parts/` and `kernels/zero_skip/gx_experten_di
 - **Delta state:** still FP32. A full state is written only every few tokens (`GX_DELTA_FAUL=4`); in between, the last tokens are replayed with the same instructions. 69,485,568 tiles compared in the running model, no wrong number. Near block boundaries every state is written as before, because the prefix cache reads it there. Class: identical.
 - **Expert tables:** the scales are packed into 2 bit, with a fallback for the few that do not fit; every table is unpacked and compared while loading. The first table (5 to 32 rows) equals Humming's reproducible mode bit for bit, which itself differs from Humming's default mode in the last bits. Class: rounding.
 - **Text tape:** text already seen keeps its tokens. With `GX_TEXTBAND_EIGEN=1` the model's own answer comes back with exactly the tokens it wrote; in rare cases these differ from what the tokenizer would choose for the same text. The hash chain of the prefix cache uses other hashes, still SHA-256. Class: same text, rarely other tokens.
-- **Whole model, provisional**, two starts each, more to follow: 1 user +3.3 %, 4 users +8.1 %, 8 users +5.3 % tokens/s; 24,500 tokens cold 2.7 % slower. Quality, the changed acceptance rule and the rolled-back first deployment: README, "Round 7".
+- **Whole model**, four starts each: 4 users +6.7 %, 8 users +5.2 % tokens/s; with 1 and 2 users only the time per step is proven shorter (−0.9 % and −3.8 %). Reading 24,500 tokens cold 1.7 % slower, not proven. Quality, the changed acceptance rule and the rolled-back first deployment: README, "Round 7".
 
 ## 7. Tried and not used
 

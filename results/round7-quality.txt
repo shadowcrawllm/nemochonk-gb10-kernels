@@ -1,42 +1,42 @@
-Starts: {'original': 0, 'heute': 2, 'neu': 2}
+Starts: {'original': 0, 'heute': 4, 'neu': 4}
 
 | Groesse | heute | neu | neu gegen heute |
 |---|---|---|---|
-| 1 Chats, Tokens/s | 89.9 (89.2 bis 90.5) | 92.9 (92.2 bis 93.5) | +3.3 % |
-| 2 Chats, Tokens/s | 148.3 (144.6 bis 152.0) | 151.0 (150.8 bis 151.1) | +1.8 % (Bereiche ueberlappen) |
-| 4 Chats, Tokens/s | 186.5 (184.6 bis 188.3) | 201.5 (199.6 bis 203.4) | +8.1 % |
-| 8 Chats, Tokens/s | 268.7 (266.8 bis 270.6) | 282.9 (282.4 bis 283.3) | +5.3 % |
-| 1 Chats, ms je Schritt | 20.16 (19.92 bis 20.40) | 20.25 (20.23 bis 20.28) | +0.4 % (Bereiche ueberlappen) |
-| 1 Chats, Tokens je Schritt | 1.83 (1.82 bis 1.85) | 1.88 (1.87 bis 1.90) | +2.5 % |
-| 8 Chats, ms je Schritt | 47.11 (46.80 bis 47.42) | 44.31 (44.23 bis 44.38) | -5.9 % |
-| 8 Chats, Tokens je Schritt | 1.59 (1.59 bis 1.59) | 1.58 (1.58 bis 1.58) | -0.8 % |
-| 24.500 Tokens kalt, s | 6.40 (6.39 bis 6.41) | 6.58 (6.54 bis 6.61) | +2.7 % |
-| 82.000 Tokens kalt, s | 21.55 (21.53 bis 21.57) | 21.63 (21.57 bis 21.69) | +0.4 % (Bereiche ueberlappen) |
-| erstes Token, kurzer Text, s | 0.091 (0.091 bis 0.091) | 0.086 (0.085 bis 0.087) | -5.5 % |
+| 1 Chats, Tokens/s | 90.2 (89.2 bis 91.7) | 92.5 (88.3 bis 96.0) | +2.5 % (Bereiche ueberlappen) |
+| 2 Chats, Tokens/s | 149.2 (144.6 bis 152.0) | 152.2 (150.8 bis 154.6) | +2.0 % (Bereiche ueberlappen) |
+| 4 Chats, Tokens/s | 187.1 (184.6 bis 189.0) | 199.6 (196.8 bis 203.4) | +6.7 % |
+| 8 Chats, Tokens/s | 268.4 (266.8 bis 270.6) | 282.4 (281.0 bis 283.3) | +5.2 % |
+| 1 Chats, ms je Schritt | 20.28 (19.92 bis 20.42) | 20.22 (20.18 bis 20.28) | -0.3 % (Bereiche ueberlappen) |
+| 1 Chats, Tokens je Schritt | 1.84 (1.82 bis 1.87) | 1.87 (1.78 bis 1.94) | +1.6 % (Bereiche ueberlappen) |
+| 8 Chats, ms je Schritt | 47.01 (46.80 bis 47.42) | 44.46 (44.23 bis 44.69) | -5.4 % |
+| 8 Chats, Tokens je Schritt | 1.58 (1.57 bis 1.59) | 1.57 (1.57 bis 1.58) | -0.5 % (Bereiche ueberlappen) |
+| 24.500 Tokens kalt, s | 6.43 (6.39 bis 6.53) | 6.54 (6.45 bis 6.61) | +1.7 % (Bereiche ueberlappen) |
+| 82.000 Tokens kalt, s | 21.55 (21.53 bis 21.58) | 21.60 (21.57 bis 21.69) | +0.2 % (Bereiche ueberlappen) |
+| erstes Token, kurzer Text, s | 0.091 (0.091 bis 0.091) | 0.086 (0.085 bis 0.087) | -6.0 % |
 
 ## Guete der Schreibkerne: Abstand zum Original (KL je Token, Text vom Arm geschrieben, vom Original nachgelesen)
-  heute     acht  0.0413 (95 %: 0.0360 bis 0.0469), 54824 Tokens in 48 Texten, Stellen mit Abstand ueber 3: 17
-  heute     eins  0.0317 (95 %: 0.0239 bis 0.0418), 11758 Tokens in 10 Texten, Stellen mit Abstand ueber 3: 1
-  heute     lang  0.0300 (95 %: 0.0141 bis 0.0462), 7131 Tokens in 8 Texten, Stellen mit Abstand ueber 3: 2
-  heute     alle  0.0386 (95 %: 0.0342 bis 0.0435), 73713 Tokens in 66 Texten, Stellen mit Abstand ueber 3: 20
-  heute     ohne  Original findet die Tokens mit 0.698 nats, mit Logprobs geschrieben 0.680 (Unterschied nur auffaellig, wenn er groesser ist als beim Arm original)
-  neu       acht  0.0397 (95 %: 0.0354 bis 0.0441), 54289 Tokens in 48 Texten, Stellen mit Abstand ueber 3: 21
-  neu       eins  0.0371 (95 %: 0.0261 bis 0.0489), 11399 Tokens in 10 Texten, Stellen mit Abstand ueber 3: 0
-  neu       lang  0.0349 (95 %: 0.0249 bis 0.0457), 7141 Tokens in 8 Texten, Stellen mit Abstand ueber 3: 0
-  neu       alle  0.0388 (95 %: 0.0346 bis 0.0431), 72829 Tokens in 66 Texten, Stellen mit Abstand ueber 3: 21
-  neu       ohne  Original findet die Tokens mit 0.676 nats, mit Logprobs geschrieben 0.695 (Unterschied nur auffaellig, wenn er groesser ist als beim Arm original)
+  heute     acht  0.0417 (95 %: 0.0378 bis 0.0456), 109072 Tokens in 96 Texten, Stellen mit Abstand ueber 3: 32
+  heute     eins  0.0384 (95 %: 0.0316 bis 0.0462), 22833 Tokens in 20 Texten, Stellen mit Abstand ueber 3: 2
+  heute     lang  0.0335 (95 %: 0.0243 bis 0.0426), 15131 Tokens in 16 Texten, Stellen mit Abstand ueber 3: 7
+  heute     alle  0.0404 (95 %: 0.0372 bis 0.0436), 147036 Tokens in 132 Texten, Stellen mit Abstand ueber 3: 41
+  heute     ohne  Original findet die Tokens mit 0.662 nats, mit Logprobs geschrieben 0.681 (Unterschied nur auffaellig, wenn er groesser ist als beim Arm original)
+  neu       acht  0.0405 (95 %: 0.0370 bis 0.0442), 108086 Tokens in 96 Texten, Stellen mit Abstand ueber 3: 40
+  neu       eins  0.0419 (95 %: 0.0332 bis 0.0512), 22614 Tokens in 20 Texten, Stellen mit Abstand ueber 3: 5
+  neu       lang  0.0366 (95 %: 0.0300 bis 0.0435), 14811 Tokens in 16 Texten, Stellen mit Abstand ueber 3: 4
+  neu       alle  0.0403 (95 %: 0.0375 bis 0.0436), 145511 Tokens in 132 Texten, Stellen mit Abstand ueber 3: 49
+  neu       ohne  Original findet die Tokens mit 0.682 nats, mit Logprobs geschrieben 0.693 (Unterschied nur auffaellig, wenn er groesser ist als beim Arm original)
 
 
 ## Aufgaben
-  heute     Zahlenaufgaben 117 von 120 richtig, Schleifen 1, Fehler 0, Tokens je Aufgabe 1157
-  heute     Werkzeugaufrufe 96 von 96 richtig; sonst {}
-  neu       Zahlenaufgaben 118 von 120 richtig, Schleifen 2, Fehler 0, Tokens je Aufgabe 1124
-  neu       Werkzeugaufrufe 96 von 96 richtig; sonst {}
+  heute     Zahlenaufgaben 236 von 240 richtig, Schleifen 1, Fehler 0, Tokens je Aufgabe 1075
+  heute     Werkzeugaufrufe 192 von 192 richtig; sonst {}
+  neu       Zahlenaufgaben 235 von 240 richtig, Schleifen 6, Fehler 0, Tokens je Aufgabe 1136
+  neu       Werkzeugaufrufe 192 von 192 richtig; sonst {}
 
 ## Urteil fuer neu
-  Guetekonto 0,028: UEBERZOGEN (hoechster Wert 0.0431, obere Grenze beim Schreiben 0.0431, Lesen –)
+  Guetekonto 0,028: UEBERZOGEN (hoechster Wert 0.0436, obere Grenze beim Schreiben 0.0436, Lesen –)
   Aufgaben: in Ordnung
-  Tempo (plus = besser): 1 Chats, Tokens/s +3.3 %; 2 Chats, Tokens/s +1.8 % (unsicher); 4 Chats, Tokens/s +8.1 %; 8 Chats, Tokens/s +5.3 %; 24.500 Tokens kalt, s -2.7 %; 82.000 Tokens kalt, s -0.4 % (unsicher); erstes Token, kurzer Text, s +5.5 %
+  Tempo (plus = besser): 1 Chats, Tokens/s +2.5 % (unsicher); 2 Chats, Tokens/s +2.0 % (unsicher); 4 Chats, Tokens/s +6.7 %; 8 Chats, Tokens/s +5.2 %; 24.500 Tokens kalt, s -1.7 % (unsicher); 82.000 Tokens kalt, s -0.2 % (unsicher); erstes Token, kurzer Text, s +6.0 %
  
-   Abstand zum Original: heute 0.0386, Stapel 0.0388 -> nicht weiter weg als heute
+   Abstand zum Original: heute 0.0404, Stapel 0.0403 -> nicht weiter weg als heute
 URTEIL GUETE: BESTANDEN

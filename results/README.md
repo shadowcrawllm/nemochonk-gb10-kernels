@@ -14,8 +14,8 @@ Summaries as our scripts wrote them, in German. All prompts were synthetic or fr
 | `stock-to-today.txt` | 28 December: fork without drafts (`roh`), with 3 drafts (`roh3`), recipe E32 alone (`rezept`), round 4 (`prod`), three starts each |
 | `round5-split-zero-skip.txt` | split zero-skip kernel (`B3G`) against round 4 (`0`), two starts each |
 | `round6-router.txt` | round 4 (`prod`), 16-bit router (`router16`), the same with the small kernel (`router16k`, in use), four starts each |
-| `round7-speed.txt` | round 6 (`heute`) against round 7 (`Stapel`), two starts each, with the verdicts of the old and the new acceptance rule, and the check after deployment |
-| `round7-quality.txt` | the same starts: distance to stock (KL per token) on texts each state wrote itself and stock read back, arithmetic tasks, tool calls |
+| `round7-speed.txt` | round 6 (`heute`) against round 7 (`Stapel`), four starts each, with the verdicts of the old and the new acceptance rule, and the check after deployment |
+| `round7-quality.txt` | the same starts: distance to stock (KL per token) on texts each state wrote itself and stock read back, arithmetic tasks, tool calls. `Schleifen` counts marks of our repetition counter, not endless answers |
 | `write-vs-read-summary.txt` | finer test of the write path, 28 December: writing against reading, and reading against reading; first the short texts, then the long ones |
 
 `model-series.txt` contains arms we did not adopt (`grossseiten` large pages, `stapel4k`/`stapel16k` reading steps, `aktivierung`, `temperatur`).
