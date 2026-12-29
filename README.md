@@ -45,13 +45,13 @@ The steps are in the order in which we built them, so every step starts about wh
 |---|---|---|---|
 | 20 Dec | 1 4-bit recipe | – | 114.2 → 158.6 |
 | 22 Dec | 2 drafts, 3 server code | – | – |
-| 23 Dec, night | 4 zero-skip | – | 179.6 → 218.6 |
-| 23 Dec, morning | 6 side stream | 24.6 → 22.4 ms | 218.0 → 221.5 |
+| 23 Dec | 4 zero-skip | – | 179.6 → 218.6 |
+| 23 Dec | 6 side stream | 24.6 → 22.4 ms | 218.0 → 221.5 |
 | 27 Dec | 7 Delta layers, one draft from 6 requests | 22.5 → 22.2 ms | 212.6 → 241.1 |
-| 28 Dec, night | 2 bug fix in the drafts | – | 241.1 → 246.0 |
-| 28 Dec, midday | 8 multiplications, 9 router | 22.0 → 20.1 ms | 248.8 → 267.1 |
-| 29 Dec, night | 10 less writing, smaller scales | 20.4 → 20.2 ms | 268.4 → 282.4 |
-| 29 Dec, afternoon | 11 output sieve | 20.2 → 18.1 ms | 283.4 → 295.2 |
+| 28 Dec | 2 bug fix in the drafts | – | 241.1 → 246.0 |
+| 28 Dec | 8 multiplications, 9 router | 22.0 → 20.1 ms | 248.8 → 267.1 |
+| 29 Dec | 10 less writing, smaller scales | 20.4 → 20.2 ms | 268.4 → 282.4 |
+| 29 Dec | 11 output sieve | 20.2 → 18.1 ms | 283.4 → 295.2 |
 
 Each row is its own measuring series with its own texts, so neighbouring rows do not meet exactly. Step 5 only helps reading long texts and does not show here.
 

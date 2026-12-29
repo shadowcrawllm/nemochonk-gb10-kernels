@@ -45,13 +45,13 @@ Die Schritte stehen in der Reihenfolge, in der wir sie gebaut haben. Jeder begin
 |---|---|---|---|
 | 20. Dez. | 1 4-Bit-Rezept | – | 114,2 → 158,6 |
 | 22. Dez. | 2 Entwürfe, 3 Server-Code | – | – |
-| 23. Dez., nachts | 4 Nullen überspringen | – | 179,6 → 218,6 |
-| 23. Dez., morgens | 6 zweiter Strom | 24,6 → 22,4 ms | 218,0 → 221,5 |
+| 23. Dez. | 4 Nullen überspringen | – | 179,6 → 218,6 |
+| 23. Dez. | 6 zweiter Strom | 24,6 → 22,4 ms | 218,0 → 221,5 |
 | 27. Dez. | 7 Delta-Schichten, ein Entwurf ab 6 Anfragen | 22,5 → 22,2 ms | 212,6 → 241,1 |
-| 28. Dez., nachts | 2 behobener Fehler bei den Entwürfen | – | 241,1 → 246,0 |
-| 28. Dez., mittags | 8 Multiplizieren, 9 Router | 22,0 → 20,1 ms | 248,8 → 267,1 |
-| 29. Dez., nachts | 10 weniger schreiben, kleinere Skalen | 20,4 → 20,2 ms | 268,4 → 282,4 |
-| 29. Dez., nachmittags | 11 Ausgabe-Sieb | 20,2 → 18,1 ms | 283,4 → 295,2 |
+| 28. Dez. | 2 behobener Fehler bei den Entwürfen | – | 241,1 → 246,0 |
+| 28. Dez. | 8 Multiplizieren, 9 Router | 22,0 → 20,1 ms | 248,8 → 267,1 |
+| 29. Dez. | 10 weniger schreiben, kleinere Skalen | 20,4 → 20,2 ms | 268,4 → 282,4 |
+| 29. Dez. | 11 Ausgabe-Sieb | 20,2 → 18,1 ms | 283,4 → 295,2 |
 
 Jede Zeile ist eine eigene Messreihe mit eigenen Texten, benachbarte Zeilen treffen sich deshalb nicht genau. Schritt 5 hilft nur beim Lesen langer Texte und ist hier nicht zu sehen.
 
