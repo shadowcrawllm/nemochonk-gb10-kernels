@@ -39,6 +39,22 @@ Schneller wird es also auf drei Wegen: weniger Bytes je Schritt lesen, mehr Toke
 
 „Schritt“ ist ein Schreibschritt bei einem Nutzer, wenn nichts anderes dasteht. Jeder Gewinn ist am ganzen Modell gegen den Stand davor gemessen. Gewinne überlappen sich und dürfen nicht addiert werden.
 
+Die Schritte stehen in der Reihenfolge, in der wir sie gebaut haben. Jeder beginnt also ungefähr dort, wo der davor endete:
+
+| Im Einsatz seit | Schritt | Ein Schreibschritt, 1 Nutzer | 8 Nutzer, Tokens/s |
+|---|---|---|---|
+| 20. Dez. | 1 4-Bit-Rezept | – | 114,2 → 158,6 |
+| 22. Dez. | 2 Entwürfe, 3 Server-Code | – | – |
+| 23. Dez., nachts | 4 Nullen überspringen | – | 179,6 → 218,6 |
+| 23. Dez., morgens | 6 zweiter Strom | 24,6 → 22,4 ms | 218,0 → 221,5 |
+| 27. Dez. | 7 Delta-Schichten, ein Entwurf ab 6 Anfragen | 22,5 → 22,2 ms | 212,6 → 241,1 |
+| 28. Dez., nachts | 2 behobener Fehler bei den Entwürfen | – | 241,1 → 246,0 |
+| 28. Dez., mittags | 8 Multiplizieren, 9 Router | 22,0 → 20,1 ms | 248,8 → 267,1 |
+| 29. Dez., nachts | 10 weniger schreiben, kleinere Skalen | 20,4 → 20,2 ms | 268,4 → 282,4 |
+| 29. Dez., nachmittags | 11 Ausgabe-Sieb | 20,2 → 18,1 ms | 283,4 → 295,2 |
+
+Jede Zeile ist eine eigene Messreihe mit eigenen Texten, benachbarte Zeilen treffen sich deshalb nicht genau. Schritt 5 hilft nur beim Lesen langer Texte und ist hier nicht zu sehen.
+
 ### 1. Kleinere Gewichte: das 4-Bit-Rezept
 
 - **Warum:** Die großen Tabellen kommen in 16 oder 8 Bit. Halb so viele Bits sind halb so viele Bytes auf dem Bus.
@@ -46,14 +62,70 @@ Schneller wird es also auf drei Wegen: weniger Bytes je Schritt lesen, mehr Toke
 - **Ergebnis:** 1 Nutzer 20,0 → 49,7 Tokens/s, 8 Nutzer 114,2 → 158,6. Nur dieser Schritt macht das Modell messbar ungenauer (siehe oben).
 - **Code:** Patch 0001
 
-### 2. Nullen in den Experten überspringen
+### 2. Mehr Tokens je Schritt: bessere Entwürfe
+
+- **Warum:** Eine kleine Zusatzschicht rät die nächsten Tokens, das volle Modell prüft sie in einem Zug. Falsche kosten Zeit, richtige sind geschenkt.
+- **Was:** Zwei Entwürfe statt drei und ab 6 Anfragen einer, weil mehr zu oft abgelehnt wurden; Entwürfe wählen nur unter 49.152 häufigen Tokens; und ein behobener Fehler: Die Entwurfsschicht las den Stand nach statt vor der Attention.
+- **Ergebnis:** 1 Nutzer +10,7 % (zwei Entwürfe), +9,9 % (kurze Liste) und später +4,5 % (behobener Fehler) Tokens/s; 8 Nutzer 219,1 → 233,4 Tokens/s mit einem Entwurf. Das volle Modell prüft jeden Entwurf, die Antworten behalten also ihre Verteilung.
+- **Code:** Patches 0005, 0010 und 0011, `config/serve-args.txt`, `tools/make_draft_ids.py`
+
+### 3. Server-Code vor dem ersten Token
+
+- **Warum:** Bevor die GPU überhaupt anfing, baute der Server für jede Anfrage seine Parser-Tabellen neu, schrieb das ganze Gespräch für eine Grammatik aus, die es nie liest, und zerlegte denselben Text immer wieder in Tokens.
+- **Was:** Tabellen werden einmal gebaut, die Grammatik bekommt nur, was sie braucht, und jeder Textabschnitt wird einmal zerlegt.
+- **Ergebnis:** erstes Token 0,288 → 0,101 s; Grammatik 54,5 → 0,2 ms bei 382 Nachrichten.
+- **Code:** Patches 0004, 0012 und 0016, `kernels/parts/gx_textband.py`
+
+### 4. Nullen in den Experten überspringen
 
 - **Warum:** Jeder Experte besteht aus zwei Tabellen, dazwischen setzt eine Aktivierung negative Werte auf null. 74 bis 91 % der Eingänge der zweiten Tabelle sind genau null (in sechs Schichten gezählt). Mal null ergibt null, die Bibliothek las diese Spalten trotzdem.
-- **Was:** Unser Kern sieht zuerst nach, welche Eingänge nicht null sind, und liest nur deren Spalten. Beim Schreiben spart eine zweite Fassung auch das Multiplizieren: Acht kleine Gruppen je Zeile sammeln die Eingänge ungleich null und summieren nur über sie.
-- **Ergebnis:** 8 Nutzer +21,2 %, 1 Nutzer +11,5 % Tokens/s; die zweite Fassung brachte den Schritt von 22,06 auf 21,28 ms und 8 Nutzer von 249,4 auf 263,2 Tokens/s.
+- **Was:** Unser Kern sieht zuerst nach, welche Eingänge nicht null sind, und liest nur deren Spalten.
+- **Ergebnis:** 8 Nutzer +21,2 %, 1 Nutzer +11,5 % Tokens/s.
 - **Code:** Patch 0006, `kernels/zero_skip/`
 
-### 3. Das nächste Token finden, ohne die ganze Ausgabetabelle zu lesen: das Ausgabe-Sieb
+### 5. Ein Suchkern, der zum Modell passt
+
+- **Warum:** Die Sparse-Attention durchsucht alle früheren Tokens und behält die besten 2.048. Das Modell hat 4 Suchköpfe, den Kern der Bibliothek gibt es nur für 32 oder mehr, 28 Köpfe wurden also umsonst gerechnet. In langen Gesprächen bestimmte das die Zeit.
+- **Was:** Ein eigener Kern für 4 Köpfe. Er schätzt aus einer Stichprobe der Schlüssel eine Schwelle je Zeile und behält nur Treffer darüber, statt die ganze Tabelle in den Speicher zu schreiben.
+- **Ergebnis:** Lesen von 410.000 Tokens 166,4–169,9 → 132,8–135,4 s, bei gleichen Werten.
+- **Code:** Patches 0007 und 0008, `kernels/search_head/`
+
+### 6. Den Bus beschäftigen: Experten im zweiten Strom
+
+- **Warum:** Attention und Experten liefen nacheinander. Während ein Kern rechnete oder anlief, stand der Bus still.
+- **Was:** Die Experten laufen in einem zweiten GPU-Strom neben der Attention.
+- **Ergebnis:** Schritt 24,56 → 22,39 ms, 1 Nutzer +11 % Tokens/s.
+- **Code:** Patch 0009, `config/overlap.json`
+
+### 7. Die Delta-Schichten: weniger Kerne, weniger Kopien
+
+- **Warum:** Die 32 Delta-Schichten tragen ein Gedächtnis des Gesprächs. Der Server bereitete jeden Schritt mit vielen kleinen Kernen und Kopien vor.
+- **Was:** Verschmolzene Kerne ohne Kopien (von 0x666c6f).
+- **Ergebnis:** Lesen von 82.000 Tokens 25,57 → 23,22 s.
+- **Code:** Patch 0002
+
+### 8. Auch das Multiplizieren überspringen
+
+- **Warum:** Das erste Überspringen sparte das Lesen, multiplizierte aber weiter alle 4.096 Spalten.
+- **Was:** Beim Schreiben sammeln acht kleine Gruppen je Zeile die Eingänge ungleich null und summieren nur über sie, ohne das Matrixrechenwerk.
+- **Ergebnis:** Schritt 22,06 → 21,28 ms, 8 Nutzer 249,4 → 263,2 Tokens/s.
+- **Code:** `kernels/zero_skip/gx_nullsprung_b3.py`, Schalter `GX_NULLSPRUNG_B3`
+
+### 9. Der Router in seiner eigenen Genauigkeit
+
+- **Warum:** Der Router wählt in 28 Schichten 10 von 512 Experten. Seine Gewichte liegen in 16 Bit vor, auf dem GB10 blies der Server sie auf 32 Bit auf und nahm einen langsamen allgemeinen Kern: doppelt so viele Bytes für dieselbe Information.
+- **Was:** Die Gewichte bleiben in 16 Bit, und ein kleiner Kern von vLLM, der nur für andere GPUs freigeschaltet war, summiert in 32 Bit.
+- **Ergebnis:** Schritt 22,02 → 21,06 ms, gemessen gegen denselben Stand wie Schritt 8. Beide zusammen: 20,1 ms.
+- **Code:** Patch 0013
+
+### 10. Weniger schreiben, Skalen kleiner ablegen
+
+- **Warum:** Nach jedem Token schrieb der Server das ganze Gedächtnis der Delta-Schichten zurück, 786 KB je Schicht. Und in den Expertentabellen brauchte jede Gruppe von Gewichten eine Skala von einem ganzen Byte, obwohl die Skalen einer Zeile nah beieinanderliegen.
+- **Was:** Der volle Zustand wird nur alle paar Tokens geschrieben, dazwischen genügt eine Mitschrift von 37 KB, die der nächste Schritt mit denselben Befehlen nachspielt. Die Skalen liegen als Grundwert plus 2 Bit vor, mit einer Ausnahme für die wenigen, die nicht passen; jede Tabelle wird beim Laden ausgepackt und verglichen.
+- **Ergebnis:** Schritt 20,4 → 20,2 ms, 4 Nutzer +6,7 %, 8 Nutzer 268,4 → 282,4 Tokens/s. Die nachgespielten Zustände wurden im laufenden Modell mit den üblichen verglichen: 69.485.568 Kacheln, 0 falsche Zahlen.
+- **Code:** Patches 0014 und 0015, `kernels/parts/gx_delta.py`, `kernels/zero_skip/gx_experten_dicht.py`
+
+### 11. Das nächste Token finden, ohne die ganze Ausgabetabelle zu lesen: das Ausgabe-Sieb
 
 - **Warum:** Um ein Token zu wählen, multiplizierte der Server sein Ergebnis mit einer Tabelle von 262.144 Zeilen, rund 0,45 GB je Schritt. Alle Zeilen bis auf eine werden verworfen.
 - **Was:** Zu jedem Token gibt es einen kleinen Steckbrief: 32 Hauptrichtungen in 4 Bit und 1.536 Vorzeichen. Daraus folgt eine obere Schranke: Wie gut kann dieses Token höchstens sein? Liegt sie unter dem besten genauen Wert bisher, kann es nicht gewinnen, und seine Zeile wird nie gelesen. Übrig bleiben rund 100 Zeilen, die genau gerechnet werden, mit den 16-Bit-Originalgewichten.
@@ -63,55 +135,6 @@ Schneller wird es also auf drei Wegen: weniger Bytes je Schritt lesen, mehr Toke
 - **Stimmt es?** Im laufenden Modell wichen 0 von 2.394 Tokens von der genauen Rechnung ab. Die ersetzte 4-Bit-Tabelle hätte 70 davon anders gewählt, dieser Schritt ist also schneller und zugleich genauer. Eigene Rechenaufgaben 119 → 120 von 120, Werkzeugaufrufe 96 von 96 auf beiden Seiten.
 - **Grenzen:** Die Schranke lässt fünf Standardabweichungen Platz. Ein verlorener Sieger ist damit sehr selten, ein Beweis ist es nicht; an 3.740 aufgenommenen Stellen ging keiner verloren. Schritte mit `min_p`, `top_p`, `top_k`, Strafen oder Logprobs lesen weiter die ganze Tabelle.
 - **Code:** `kernels/output_sieve/`, `kernels/parts/gx_ausgabe.py`, `kernels/parts/gx_kopf.py`
-
-### 4. Den Bus beschäftigen: Experten im zweiten Strom
-
-- **Warum:** Attention und Experten liefen nacheinander. Während ein Kern rechnete oder anlief, stand der Bus still.
-- **Was:** Die Experten laufen in einem zweiten GPU-Strom neben der Attention.
-- **Ergebnis:** Schritt 24,56 → 22,39 ms, 1 Nutzer +11 % Tokens/s.
-- **Code:** Patch 0009, `config/overlap.json`
-
-### 5. Der Router in seiner eigenen Genauigkeit
-
-- **Warum:** Der Router wählt in 28 Schichten 10 von 512 Experten. Seine Gewichte liegen in 16 Bit vor, auf dem GB10 blies der Server sie auf 32 Bit auf und nahm einen langsamen allgemeinen Kern: doppelt so viele Bytes für dieselbe Information.
-- **Was:** Die Gewichte bleiben in 16 Bit, und ein kleiner Kern von vLLM, der nur für andere GPUs freigeschaltet war, summiert in 32 Bit.
-- **Ergebnis:** Schritt 22,02 → 21,06 ms.
-- **Code:** Patch 0013
-
-### 6. Die Delta-Schichten: weniger Kerne, weniger Schreiben
-
-- **Warum:** Die 32 Delta-Schichten tragen ein Gedächtnis des Gesprächs. Nach jedem Token schrieb der Server diesen Zustand ganz zurück, 786 KB je Schicht, und bereitete jeden Schritt mit vielen kleinen Kernen und Kopien vor.
-- **Was:** Verschmolzene Kerne ohne Kopien (von 0x666c6f). Dazu unser fauler Zustand: Der volle Zustand wird nur alle paar Tokens geschrieben, dazwischen genügt eine Mitschrift von 37 KB, die der nächste Schritt mit denselben Befehlen nachspielt.
-- **Ergebnis:** Lesen von 82.000 Tokens 25,57 → 23,22 s. Die nachgespielten Zustände wurden im laufenden Modell mit den üblichen verglichen: 69.485.568 Kacheln, 0 falsche Zahlen.
-- **Code:** Patches 0002 und 0014, `kernels/parts/gx_delta.py`
-
-### 7. Kleinere Skalen in den Expertentabellen
-
-- **Warum:** Zu jeder Gruppe von 4-Bit-Gewichten gehört eine Skala. Jede brauchte ein ganzes Byte, obwohl sie innerhalb einer Zeile nah beieinanderliegen.
-- **Was:** Wir speichern einen Grundwert und 2 Bit je Skala, mit einer Ausnahme für die wenigen, die nicht passen. Jede Tabelle wird beim Laden ausgepackt und verglichen, es geht also nichts verloren.
-- **Ergebnis:** zusammen mit dem faulen Delta-Zustand und dem Textband: 4 Nutzer +6,7 %, 8 Nutzer +5,2 % Tokens/s; der Schritt bei 1 Nutzer 20,4 → 20,2 ms.
-- **Code:** Patch 0015, `kernels/zero_skip/gx_experten_dicht.py`
-
-### 8. Ein Suchkern, der zum Modell passt
-
-- **Warum:** Die Sparse-Attention durchsucht alle früheren Tokens und behält die besten 2.048. Das Modell hat 4 Suchköpfe, den Kern der Bibliothek gibt es nur für 32 oder mehr, 28 Köpfe wurden also umsonst gerechnet. In langen Gesprächen bestimmte das die Zeit.
-- **Was:** Ein eigener Kern für 4 Köpfe. Er schätzt aus einer Stichprobe der Schlüssel eine Schwelle je Zeile und behält nur Treffer darüber, statt die ganze Tabelle in den Speicher zu schreiben.
-- **Ergebnis:** Lesen von 410.000 Tokens 166,4–169,9 → 132,8–135,4 s, bei gleichen Werten.
-- **Code:** Patches 0007 und 0008, `kernels/search_head/`
-
-### 9. Mehr Tokens je Schritt: bessere Entwürfe
-
-- **Warum:** Eine kleine Zusatzschicht rät die nächsten Tokens, das volle Modell prüft sie in einem Zug. Falsche kosten Zeit, richtige sind geschenkt.
-- **Was:** Zwei Entwürfe statt drei und ab 6 Anfragen einer, weil mehr zu oft abgelehnt wurden; Entwürfe wählen nur unter 49.152 häufigen Tokens; und ein behobener Fehler: Die Entwurfsschicht las den Stand nach statt vor der Attention.
-- **Ergebnis:** 1 Nutzer +10,7 %, +9,9 % und +4,5 % Tokens/s; 8 Nutzer 219,1 → 233,4 Tokens/s mit einem Entwurf. Das volle Modell prüft jeden Entwurf, die Antworten behalten also ihre Verteilung.
-- **Code:** Patches 0005, 0010 und 0011, `config/serve-args.txt`, `tools/make_draft_ids.py`
-
-### 10. Server-Code vor dem ersten Token
-
-- **Warum:** Bevor die GPU überhaupt anfing, baute der Server für jede Anfrage seine Parser-Tabellen neu, schrieb das ganze Gespräch für eine Grammatik aus, die es nie liest, und zerlegte denselben Text immer wieder in Tokens.
-- **Was:** Tabellen werden einmal gebaut, die Grammatik bekommt nur, was sie braucht, und jeder Textabschnitt wird einmal zerlegt.
-- **Ergebnis:** erstes Token 0,288 → 0,101 s; Grammatik 54,5 → 0,2 ms bei 382 Nachrichten.
-- **Code:** Patches 0004, 0012 und 0016, `kernels/parts/gx_textband.py`
 
 Spannen, Zahl der Starts, Kernproben und Fehlversuche: [DETAILS.de.md](DETAILS.de.md).
 

@@ -342,7 +342,7 @@ __device__ __forceinline__ void lade32(uint32_t (&x)[8], const uint8_t* q) {   /
 #pragma unroll
   for (int i = 0; i < 4; i++) { x[2 * i] = (uint32_t)y[i]; x[2 * i + 1] = (uint32_t)(y[i] >> 32); }
 }
-struct Spalte { float delta, summe, norm, nk, dk, ckq, kr, temp; uint32_t ra; int aktiv, r, rr; };   // 48 Byte: mit 52 lagerte grob<4> bei K 0 aus (…192c)
+struct Spalte { float delta, summe, norm, nk, dk, ckq, kr, temp; uint32_t ra; int aktiv, r, rr; };   // 48 Byte: mit 52 lagerte grob<4> bei K 0 aus
 
 template <int NG>
 __global__ void __launch_bounds__(256) grob(Arg a) {
@@ -630,7 +630,7 @@ __global__ void __launch_bounds__(128) kandidaten(Arg a) {
 }
 
 // Breite Liste: alles sammeln, dessen obere Schranke ueber der festen Grenze "ab" liegt. Flach geschrieben, ohne "continue": Die gemeinsame Fassung lagerte bei M < 3072 in jeder
-// Stufe 4 Byte aus (…b176), gleich mit welcher Wurzel.
+// Stufe 4 Byte aus, gleich mit welcher Wurzel.
 template <>
 __global__ void __launch_bounds__(128) kandidaten<2>(Arg a) {
   __shared__ float hka[KF];
