@@ -114,7 +114,7 @@ Dritte Runde (0002, ein Entwurf ab 6 Anfragen, dichte Zustände) gegen den Stand
 
 Bei einem der beiden Paare rechneten andere Programme auf dem Prozessor mit. Der Gewinn bei 8 Nutzern und der bei 24.500 Tokens zeigen sich in beiden Paaren. Der bei 330.000 Tokens nicht (7 % schneller im ungestörten, 4 % langsamer im gestörten Paar). Wiederholt bei stillem Rechner am 28. Dezember, je drei Starts (Stand vor der dritten Runde → dritte Runde): Schritt 22,49 → 22,18 ms, 1 Nutzer 68,1 → 69,2 Tokens/s, 8 Nutzer 212,6 → 241,1, 24.500 Tokens 7,25 → 6,55 s, 82.000 Tokens 24,5 → 22,3 s, 330.000 Tokens 102,7 → 94,0 s. Der Gewinn bei 330.000 Tokens ist also echt.
 
-## 6. Vierte Runde, im Einsatz seit 28. Dezember, 00:27 Uhr
+## 6. Vierte Runde
 
 | Patch | Was | Klasse | Wirkung |
 |---|---|---|---|
@@ -124,7 +124,7 @@ Bei einem der beiden Paare rechneten andere Programme auf dem Prozessor mit. Der
 Die erste Annahmeregel für 0011 (Schritt höchstens 2 % länger) fiel wegen der gestörten Zeiten durch. Sie wurde danach geändert in „mehr Tokens pro Sekunde über alle Starts“; diese Regel ist bei 1, 2, 3, 6 und 8 Anfragen erfüllt (+1,9 bis +3,3 %).
 Wiederholt bei stillem Rechner, je drei Starts (dritte → vierte Runde): 1 Nutzer 69,2 → 72,3 Tokens/s (+4,5 %), 3 Nutzer 149,2 → 156,6 (+5,0 %), 8 Nutzer 241,1 → 246,0 (+2,0 %); die Spannen überlappen nicht.
 
-## 6a. Fünfte Runde, im Einsatz seit 28. Dezember, 13:17 Uhr
+## 6a. Fünfte Runde
 
 `GX_NULLSPRUNG_B3=24,8,8`: Beim Schreiben (bis 24 Zeilen) rechnet ein Kern ohne Matrixrechenwerk die zweite Expertentabelle. Der Nullen-Kernel aus 0006 spart bei Null-Spalten nur das *Laden* und multipliziert trotzdem alle 4.096; dieser sammelt die Eingänge ungleich null und summiert nur über sie. Acht Gruppen je Zeile teilen sich die Arbeit, ihre Teilsummen werden in fester Reihenfolge addiert.
 
@@ -134,12 +134,12 @@ Wiederholt bei stillem Rechner, je drei Starts (dritte → vierte Runde): 1 Nutz
 - Nach dem Einspielen (ein Start): Schritt 21,22 ms, 8 Nutzer 263,2 Tokens/s.
 - **Herkunft:** eigener Code. Die Idee ist nicht neu: tessera und spark.cu enthalten nahe Verwandte (siehe NOTICE).
 
-## 6b. Sechste Runde, im Einsatz seit 28. Dezember, 13:27 Uhr
+## 6b. Sechste Runde
 
 Patch 0013: Der Router behält seine 16-Bit-Gewichte und rechnet bis 4 Zeilen mit dem kleinen Kern von vLLM, der in FP32 summiert; die Abkling-Tabelle der Delta-Schichten bis 6 Zeilen ebenso. Klasse: Rundung. Die Angaben zum Router in Abschnitt 1 und 2 beschreiben den Stand davor (Gewichte in FP32 gehalten).
 Je vier Starts, stiller Rechner: Schritt 22,02 → 21,06 ms, 1 Nutzer +3,8 %, 8 Nutzer +1,3 %, Lesen von 24.500 und 82.000 Tokens −3 %. Güte: 960 Rechenaufgaben je Seite, 944 und 942 richtig. Nach dem Einspielen, zusammen mit der fünften Runde (ein Start): Schritt 20,14 ms, 8 Nutzer 267,1 Tokens/s.
 
-## 6c. Siebte Runde, im Einsatz seit 29. Dezember, 02:58 Uhr
+## 6c. Siebte Runde
 
 Patches 0014 bis 0016 mit `kernels/parts/` und `kernels/zero_skip/gx_experten_dicht.py`. Kein Gewicht wird weiter gerundet.
 
@@ -148,7 +148,7 @@ Patches 0014 bis 0016 mit `kernels/parts/` und `kernels/zero_skip/gx_experten_di
 - **Textband:** Schon gesehener Text behält seine Tokens. Mit `GX_TEXTBAND_EIGEN=1` kommt die eigene Antwort des Modells mit genau den Tokens zurück, die es geschrieben hat; selten sind das andere, als der Zerleger für denselben Text wählen würde. Die Hashkette des Präfix-Cache nutzt andere Hashes, weiter SHA-256. Klasse: gleicher Text, selten andere Tokens.
 - **Ganzes Modell**, je vier Starts: 4 Nutzer +6,7 %, 8 Nutzer +5,2 % Tokens/s; bei 1 und 2 Nutzern ist nur der kürzere Schritt belegt (−0,9 % und −3,8 %). 24.500 Tokens kalt 1,7 % langsamer, nicht belegt. Güte, die geänderte Abnahmeregel und das zurückgenommene erste Einspielen: README, „Runde 7“.
 
-## 6d. Ausgabe-Sieb, im Einsatz seit 29. Dezember, 14:24 Uhr
+## 6d. Ausgabe-Sieb
 
 Die Ausgabeschicht läuft beim Schreiben nicht mehr in 4 Bit. Ein Steckbrief jeder Zeile (32 Hauptrichtungen in 4 Bit, 1.536 Vorzeichen) gibt eine obere Schranke, der Zufall beim Ziehen wird vorher bestimmt und addiert, und nur Zeilen, die noch gewinnen können, werden gerechnet, mit den 16-Bit-Originalgewichten. Die Entwurfsschicht nutzt denselben Kern.
 

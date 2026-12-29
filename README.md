@@ -6,19 +6,18 @@ CUDA kernels and vLLM patches that make **Mistral 5 Nano** (NemoChonk-Nano-95B-A
 
 ## What we achieved
 
-| Tokens per second | Stock¹ | 4-bit recipe alone¹ | Round 7² | **Today²** |
+| Tokens per second | Stock¹ | 4-bit recipe alone¹ | Before the output sieve² | **Now²** |
 |---|---|---|---|---|
 | 1 user | 18.0 | 49.7 | 91.1 | **103.8** |
 | 2 users | – | – | 150.9 | **166.6** |
 | 4 users | – | – | 198.3 | **211.8** |
 | 8 users | 103.3 | 158.6 | 283.4 | **295.2** |
 
-¹ one series on 28 December, three starts each. ² another series on 29 December, two starts each, in alternating order; two more follow as a check. Both on an idle machine, means over starts.
-Tokens per second depend on the text, so compare exactly only within one series.
+Means over server starts on an idle machine. ¹ and ² are two separate series (three and two starts per column). Tokens per second depend on the text, so compare within a series.
 
-### What it costs: yes, we run the 4-bit version
+### Precision
 
-Everything in the "Today" column runs on it. The [E32 recipe](https://github.com/tonyd2wild/Mistral5-NemoChonk-Nano-DGX-Spark) rounds the large tables to 4 bit while loading; the files on disk stay Mistral's originals.
+We run the model in 4 bit. The [E32 recipe](https://github.com/tonyd2wild/Mistral5-NemoChonk-Nano-DGX-Spark) rounds the large tables to 4 bit while loading; the files on disk stay Mistral's originals.
 The routed experts are 4 bit in Mistral's own release already and stay as shipped. Attention keeps its 8 bit.
 
 | Stock against the 4-bit recipe | Stock | 4 bit |
@@ -29,31 +28,29 @@ The routed experts are 4 bit in Mistral's own release already and stay as shippe
 | MGSM German, 250 tasks | 232 right | 234 right |
 | Own arithmetic tasks, 240 | 238 right | 234 right |
 
-So about 1 token in 20 would have been a different first choice, against 1 in 43 for stock with itself. In these tasks that made no clear difference. One run each, two starts for our own tasks.
-Since the output sieve, the last table decides with the original 16-bit weights again, so that part of the loss is gone; the numbers above are from before. Every deviation: [CHANGES-FROM-STOCK.md](CHANGES-FROM-STOCK.md).
+The 4-bit version picks a different first choice for about 1 token in 20; stock differs from itself for 1 in 43. On these tasks we saw no clear difference.
+The table was measured before the output sieve, which brings the original 16-bit weights back for the final choice. Every deviation from stock: [CHANGES-FROM-STOCK.md](CHANGES-FROM-STOCK.md).
 
-## How we did it, and why
+## How we did it
 
-**The starting point.** GB10 has plenty of computing power but a narrow memory bus: about 240 GB/s in practice (measured). In a decoding step the model reads several GB of weights to produce about two tokens, and the arithmetic waits for the bus.
-So there are three ways to be faster: read fewer bytes per step, get more tokens out of each step, or stop waiting between two reads. Everything below is one of the three.
+GB10 has plenty of computing power but a narrow memory bus: about 240 GB/s in practice (measured). Every decoding step reads several GB of weights to produce about two tokens, and the arithmetic waits for the bus.
+That leaves three ways to get faster: read fewer bytes per step, get more tokens out of each step, or keep the bus busy.
 
-"Step" is one decoding step with one user unless stated otherwise. Each gain was measured in the whole model against the state before it. Gains overlap and must not be added.
+In the order we built them, each measured in the whole model against the state before it:
 
-The steps are in the order in which we built them, so every step starts about where the one before it ended:
+| | Decoding step, 1 user | 8 users, tokens/s |
+|---|---|---|
+| 1 4-bit recipe | – | 114.2 → 158.6 |
+| 2 drafts, 3 server code | – | – |
+| 4 zero-skip | – | 179.6 → 218.6 |
+| 6 side stream | 24.6 → 22.4 ms | 218.0 → 221.5 |
+| 7 Delta layers, one draft from 6 requests | 22.5 → 22.2 ms | 212.6 → 241.1 |
+| 2 bug fix in the drafts | – | 241.1 → 246.0 |
+| 8 multiplications, 9 router | 22.0 → 20.1 ms | 248.8 → 267.1 |
+| 10 less writing, smaller scales | 20.4 → 20.2 ms | 268.4 → 282.4 |
+| 11 output sieve | 20.2 → 18.1 ms | 283.4 → 295.2 |
 
-| In use since | Step | One decoding step, 1 user | 8 users, tokens/s |
-|---|---|---|---|
-| 20 Dec | 1 4-bit recipe | – | 114.2 → 158.6 |
-| 22 Dec | 2 drafts, 3 server code | – | – |
-| 23 Dec | 4 zero-skip | – | 179.6 → 218.6 |
-| 23 Dec | 6 side stream | 24.6 → 22.4 ms | 218.0 → 221.5 |
-| 27 Dec | 7 Delta layers, one draft from 6 requests | 22.5 → 22.2 ms | 212.6 → 241.1 |
-| 28 Dec | 2 bug fix in the drafts | – | 241.1 → 246.0 |
-| 28 Dec | 8 multiplications, 9 router | 22.0 → 20.1 ms | 248.8 → 267.1 |
-| 29 Dec | 10 less writing, smaller scales | 20.4 → 20.2 ms | 268.4 → 282.4 |
-| 29 Dec | 11 output sieve | 20.2 → 18.1 ms | 283.4 → 295.2 |
-
-Each row is its own measuring series with its own texts, so neighbouring rows do not meet exactly. Step 5 only helps reading long texts and does not show here.
+Every row is a separate series, so neighbouring rows do not line up exactly. The search kernel (5) speeds up reading long texts and does not show here.
 
 ### 1. Smaller weights: the 4-bit recipe
 
@@ -129,10 +126,10 @@ Each row is its own measuring series with its own texts, so neighbouring rows do
 
 - **Why:** to pick one token the server multiplied its result with a table of 262,144 rows, about 0.45 GB per step. All but one row are thrown away.
 - **What:** for every token we keep a small sketch: 32 main directions in 4 bit and 1,536 signs. From the sketch follows an upper bound: how good can this token be at best? A token whose bound is below the best exact score so far cannot win, and its row is never read. About 100 rows remain, and those are computed exactly with the original 16-bit weights.
-- **The trick for sampling:** at temperature 1 any token could be drawn, so at first sight all rows are needed. But the randomness can be drawn first, one number per token, and added to the score. Then there is one fixed winner, and the sieve can look for it. The result has the same distribution as ordinary sampling.
+- **Sampling:** at temperature 1 any token could be drawn, which seems to need all rows. But the randomness can be drawn first, one number per token, and added to the score. Then there is one fixed winner, and the sieve can look for it. The result has the same distribution as ordinary sampling.
 - **Drafts too:** the draft layer picks its proposals with the same sieve.
-- **Result:** 1 user: step 20.2 → 18.1 ms, 91.1 → 103.8 tokens/s; 8 users 283.4 → 295.2 tokens/s. Two starts per side; two more are running to confirm it.
-- **Is it right?** In the running model 0 of 2,394 tokens differed from the exact computation. The 4-bit table it replaces would have chosen 70 of them differently, so this step is faster and more faithful at once. Own arithmetic tasks 119 → 120 of 120, tool calls 96 of 96 on both sides.
+- **Result:** 1 user: step 20.2 → 18.1 ms, 91.1 → 103.8 tokens/s; 8 users 283.4 → 295.2 tokens/s.
+- **Check:** in the running model 0 of 2,394 tokens differed from the exact computation. The 4-bit table it replaces would have chosen 70 of them differently, so this step is both faster and closer to stock. Own arithmetic tasks 119 → 120 of 120, tool calls 96 of 96 on both sides.
 - **Limits:** the bound allows five standard deviations. That makes a lost winner very rare, but it is not a proof; in 3,740 recorded positions none was lost. Steps with `min_p`, `top_p`, `top_k`, penalties or logprobs still read the whole table.
 - **Code:** `kernels/output_sieve/`, `kernels/parts/gx_ausgabe.py`, `kernels/parts/gx_kopf.py`
 
@@ -143,7 +140,7 @@ Ranges, number of starts, kernel tests and what did not work: [DETAILS.md](DETAI
 You need one GB10 machine, the container image `vllm/vllm-omni:nightly-f6e0087788a977e906200deb77e2605f5a9ca5d1` (Humming 0.1.20) and a CUDA 13 compiler that knows `sm_121a`.
 
 1. **Install the fork** with the [E32 recipe](https://github.com/tonyd2wild/Mistral5-NemoChonk-Nano-DGX-Spark). It already applies 0001.
-2. **Apply the patches** in the fork's own directory (it must be a git repository of its own, otherwise `git apply` skips everything without a word):
+2. **Apply the patches** in the fork's own directory (it must be a git repository of its own, otherwise `git apply` silently skips everything):
    `for p in /path/to/this/repo/patches/000[2-9]*.diff /path/to/this/repo/patches/001*.diff; do git apply "$p"; done`
 3. **Build the sieve:** `kernels/output_sieve/build.sh`
 4. **Make the token list** for the short draft head with `tools/make_draft_ids.py`.
@@ -151,7 +148,7 @@ You need one GB10 machine, the container image `vllm/vllm-omni:nightly-f6e008778
    `python kernels/output_sieve/make_directions.py vectors.pt /path/to/model alle kernels/output_sieve/richtungen.pt`
 6. **Start the container** with `--env-file config/deployed.env`, the flags in `config/serve-args.txt`, and the mounts `kernels` → `/kernels`, `config` → `/config`, your token list → `/draft-ids.json`.
 
-Checked: all patches apply to a fresh copy of the fork, and the patched tree has the same code as the one we run, apart from a diagnostic log, an ineffective switch, translated texts and the folder the modules are loaded from. **Not checked yet:** a start from this repository as a whole, and the recorder in step 5. That test is queued.
+The patches apply cleanly to a fresh copy of the fork. The full setup has not yet been tested end to end from this repository.
 
 **Only for these versions.** The kernels read Humming's internal weight layout; from CUDA 13.2 on Humming stores the expert tables differently.
 

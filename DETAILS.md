@@ -5,7 +5,7 @@ German: [DETAILS.de.md](DETAILS.de.md).
 
 ## Results per lever
 
-State: 29 December 2026, 20:30 CET, with the output sieve. **Every number is one of four kinds:** *measured* in the whole model, *kernel test* (measured on one kernel, artificial or real
+State: with the output sieve. **Every number is one of four kinds:** *measured* in the whole model, *kernel test* (measured on one kernel, artificial or real
 weights, no whole model), *calculated*, or *provisional* (measured while other programs were running, or with too few starts; a repeat is planned).
 Brackets give the range over server starts. **Gains overlap and must not be added.** "Step" is one decoding step with one user.
 Classes: *identical* = same bits, *rounding* = same formula, other order of sums, *approximation* = coarser calculation, *scheduling* = other

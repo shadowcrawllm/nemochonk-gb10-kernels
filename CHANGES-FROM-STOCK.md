@@ -115,7 +115,7 @@ Round 3 (0002, one draft from 6 requests, dense states) against the state before
 
 Other programs used the CPU during one of the two pairs. The 8-user gain and the 24,500-token gain appear in both pairs. The gain at 330,000 tokens does not (7 % faster in the undisturbed pair, 4 % slower in the disturbed one). Repeated on an idle machine on 28 December, three starts per state (state before round 3 → round 3): step 22.49 → 22.18 ms, 1 user 68.1 → 69.2 tokens/s, 8 users 212.6 → 241.1, 24,500 tokens 7.25 → 6.55 s, 82,000 tokens 24.5 → 22.3 s, 330,000 tokens 102.7 → 94.0 s. The gain at 330,000 tokens is therefore real.
 
-## 6. Round 4, in use since 28 December, 00:27 CET
+## 6. Round 4
 
 | Patch | What | Class | Effect |
 |---|---|---|---|
@@ -125,7 +125,7 @@ Other programs used the CPU during one of the two pairs. The 8-user gain and the
 The first acceptance rule for 0011 (step at most 2 % longer) failed because of the disturbed times. It was changed afterwards to "more tokens per second over all starts"; that rule was met for 1, 2, 3, 6 and 8 requests (+1.9 to +3.3 %).
 Repeated on an idle machine, three starts each (round 3 → round 4): 1 user 69.2 → 72.3 tokens/s (+4.5 %), 3 users 149.2 → 156.6 (+5.0 %), 8 users 241.1 → 246.0 (+2.0 %); the ranges do not overlap.
 
-## 6a. Round 5, in use since 28 December, 13:17 CET
+## 6a. Round 5
 
 `GX_NULLSPRUNG_B3=24,8,8`: while writing (up to 24 rows) the second expert table is computed by a kernel without the matrix unit. The zero-skip kernel of 0006 skips only the *loading* of zero columns and still multiplies all 4,096; this one collects the non-zero inputs and sums over them alone. Eight groups per row share the work, their partial sums are added in a fixed order.
 
@@ -135,12 +135,12 @@ Repeated on an idle machine, three starts each (round 3 → round 4): 1 user 69.
 - After deployment (one start): step 21.22 ms, 8 users 263.2 tokens/s.
 - **Origin:** own code. The idea is not new: tessera and spark.cu contain close relatives (see NOTICE).
 
-## 6b. Round 6, in use since 28 December, 13:27 CET
+## 6b. Round 6
 
 Patch 0013: the router keeps its 16-bit weights and runs up to 4 rows on vLLM's small kernel, which sums in FP32; the decay table of the Delta layers does the same up to 6 rows. Class: rounding.
 Four starts each, idle machine: step 22.02 → 21.06 ms, 1 user +3.8 %, 8 users +1.3 %, reading 24,500 and 82,000 tokens −3 %. After deployment, together with round 5 (one start): step 20.14 ms, 8 users 267.1 tokens/s.
 
-## 6c. Round 7, in use since 29 December, 02:58 CET
+## 6c. Round 7
 
 Patches 0014 to 0016 with `kernels/parts/` and `kernels/zero_skip/gx_experten_dicht.py`. No weight is rounded any further.
 
@@ -149,7 +149,7 @@ Patches 0014 to 0016 with `kernels/parts/` and `kernels/zero_skip/gx_experten_di
 - **Text tape:** text already seen keeps its tokens. With `GX_TEXTBAND_EIGEN=1` the model's own answer comes back with exactly the tokens it wrote; in rare cases these differ from what the tokenizer would choose for the same text. The hash chain of the prefix cache uses other hashes, still SHA-256. Class: same text, rarely other tokens.
 - **Whole model**, four starts each: 4 users +6.7 %, 8 users +5.2 % tokens/s; with 1 and 2 users only the time per step is proven shorter (−0.9 % and −3.8 %). Reading 24,500 tokens cold 1.7 % slower, not proven. Quality, the changed acceptance rule and the rolled-back first deployment: README, "Round 7".
 
-## 6d. Output sieve, in use since 29 December, 14:24 CET
+## 6d. Output sieve
 
 The output layer no longer runs in 4 bit while writing. A sketch of every row (32 main directions in 4 bit, 1,536 signs) gives an upper bound, the noise of sampling is drawn first and added, and only rows that can still win are computed, with the original 16-bit weights. The draft layer uses the same kernel.
 

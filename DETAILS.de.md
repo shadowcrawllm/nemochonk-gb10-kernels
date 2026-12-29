@@ -5,7 +5,7 @@ Englisch: [DETAILS.md](DETAILS.md).
 
 ## Ergebnisse je Hebel
 
-Stand: 29. Dezember 2026, 20:30 Uhr, mit dem Ausgabe-Sieb. **Jede Zahl gehört zu einer von vier Arten:** *gemessen* am ganzen Modell, *Kernprobe* (an einem einzelnen Kern gemessen, mit künstlichen oder echten Gewichten, ohne ganzes Modell), *gerechnet* oder *vorläufig* (gemessen, während andere Programme liefen, oder mit zu wenigen Starts; eine Wiederholung ist geplant).
+Stand: mit dem Ausgabe-Sieb. **Jede Zahl gehört zu einer von vier Arten:** *gemessen* am ganzen Modell, *Kernprobe* (an einem einzelnen Kern gemessen, mit künstlichen oder echten Gewichten, ohne ganzes Modell), *gerechnet* oder *vorläufig* (gemessen, während andere Programme liefen, oder mit zu wenigen Starts; eine Wiederholung ist geplant).
 Klammern zeigen die Spanne über die Serverstarts. **Gewinne überlappen sich und dürfen nicht addiert werden.** „Schritt“ ist ein Schreibschritt bei einem Nutzer.
 Klassen: *bitgleich* = gleiche Bits, *Rundung* = gleiche Formel, andere Reihenfolge der Summen, *Näherung* = gröbere Rechnung, *Ablauf* = nur anderer Zeitpunkt, *Entwürfe* = ändert nur Vorschläge, die das volle Modell prüft.
 
