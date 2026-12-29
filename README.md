@@ -17,7 +17,7 @@ What is new: [CHANGELOG.md](CHANGELOG.md). This repository is updated as we lear
 ## Results per lever
 
 State: 29 December 2026, 02:58 CET, after round 7. **Every number is one of four kinds:** *measured* in the whole model, *kernel test* (measured on one kernel, artificial or real
-weights, no whole model), *calculated*, or *provisional* (measured while other programs were running; a repeat on an idle machine is queued).
+weights, no whole model), *calculated*, or *provisional* (measured while other programs were running, or with too few starts; a repeat is planned).
 Brackets give the range over server starts. **Gains overlap and must not be added.** "Step" is one decoding step with one user.
 Classes: *identical* = same bits, *rounding* = same formula, other order of sums, *approximation* = coarser calculation, *scheduling* = other
 timing only, *drafts* = changes only proposals that the full model checks.
@@ -30,7 +30,7 @@ timing only, *drafts* = changes only proposals that the full model checks.
 | Zero-skipping expert kernel (0006) | 74 to 91 % of the inputs to the second expert table are exactly zero (counted in six layers); their columns are not read | 1 user +11.5 % (second series: +5.8 %), 8 users +21.2 % | measured, 2 starts each | identical to Humming's reproducible mode |
 | **Zero-skip without the matrix unit, split (`GX_NULLSPRUNG_B3`)** | when writing with up to 24 rows, 8 small groups per row collect the non-zero inputs and sum only over them | step 22.06 → 21.28 ms (21.15–21.42), 1 user 79.0 → 81.8 tokens/s, 8 users 249.4 → 263.2 (262.6–263.7); reading unchanged | measured, 2 starts each | rounding; no value differed on the real tables at 1 to 16 rows |
 | **Router in 16 bit with a small kernel (0013)** | see "Router" below; the decay table of the Delta layers uses it too | step 22.02 (21.99–22.04) → 21.06 ms (20.99–21.15), 1 user 80.2 → 83.2 tokens/s, 8 users 248.8 → 251.9, 82,000 tokens cold 22.19 → 21.61 s | measured, 4 starts each | rounding |
-| **Round 7: three parts for writing (0014 to 0016)** | see "Round 7" below | step, 8 users 47.3 → 44.6 ms, 1 user no proven change; 1 user 89.9 (89.2–90.5) → 92.9 tokens/s (92.2–93.5), 4 users 186.5 → 201.5, 8 users 268.7 (266.8–270.6) → 282.9 (282.4–283.3); **24,500 tokens cold 6.40 → 6.58 s, slower** | measured together, 2 starts each | rounding |
+| **Round 7: three parts for writing (0014 to 0016)** | see "Round 7" below | step, 8 users 47.3 → 44.6 ms, 1 user no proven change; 1 user 89.9 (89.2–90.5) → 92.9 tokens/s (92.2–93.5), 4 users 186.5 → 201.5, 8 users 268.7 (266.8–270.6) → 282.9 (282.4–283.3); **24,500 tokens cold 6.40 → 6.58 s, slower** | **provisional**: measured together, 2 starts each, more to follow | rounding |
 | **Search kernel with 4 heads (0008)** | see "Search head" below | 410,000 tokens cold: 166.4–169.9 → 132.8–135.4 s | measured, 3 runs each | identical values |
 | Search padded to 16 instead of 32 heads (0007) | first step towards 0008 | 410,000 tokens cold −5.3 %, 16,400 new tokens −10.5 %; 98,000 tokens no difference | measured, 2 starts each | same formula |
 | Experts on a side stream (0009) | experts run beside attention instead of after it | step 24.56 → 22.39 ms, 1 user +11 %, 8 users equal | measured, 2 starts each | scheduling |
@@ -63,6 +63,8 @@ Four states in one series on 28 December, three starts each in alternating order
 - The recipe's author reports 29.3 tokens/s for stock and 71.5 for E32, on a different set of prompts.
 
 ### Round 7
+
+**Provisional: only two starts per side. More measuring rounds will follow, and the numbers here will be replaced, also if they turn out worse.**
 
 Three parts, measured only together. We cannot say how much each one contributes in the whole model.
 

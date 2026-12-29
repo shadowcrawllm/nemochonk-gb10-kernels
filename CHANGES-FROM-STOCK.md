@@ -147,7 +147,7 @@ Patches 0014 to 0016 with `kernels/parts/` and `kernels/zero_skip/gx_experten_di
 - **Delta state:** still FP32. A full state is written only every few tokens (`GX_DELTA_FAUL=4`); in between, the last tokens are replayed with the same instructions. 69,485,568 tiles compared in the running model, no wrong number. Near block boundaries every state is written as before, because the prefix cache reads it there. Class: identical.
 - **Expert tables:** the scales are packed into 2 bit, with a fallback for the few that do not fit; every table is unpacked and compared while loading. The first table (5 to 32 rows) equals Humming's reproducible mode bit for bit, which itself differs from Humming's default mode in the last bits. Class: rounding.
 - **Text tape:** text already seen keeps its tokens. With `GX_TEXTBAND_EIGEN=1` the model's own answer comes back with exactly the tokens it wrote; in rare cases these differ from what the tokenizer would choose for the same text. The hash chain of the prefix cache uses other hashes, still SHA-256. Class: same text, rarely other tokens.
-- **Whole model**, two starts each: 1 user +3.3 %, 4 users +8.1 %, 8 users +5.3 % tokens/s; 24,500 tokens cold 2.7 % slower. Quality, the changed acceptance rule and the rolled-back first deployment: README, "Round 7".
+- **Whole model, provisional**, two starts each, more to follow: 1 user +3.3 %, 4 users +8.1 %, 8 users +5.3 % tokens/s; 24,500 tokens cold 2.7 % slower. Quality, the changed acceptance rule and the rolled-back first deployment: README, "Round 7".
 
 ## 7. Tried and not used
 

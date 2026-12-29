@@ -12,7 +12,7 @@ Was neu ist: [CHANGELOG.md](CHANGELOG.md). Das Repo wird laufend gepflegt, je Er
 
 ## Ergebnisse je Hebel
 
-Stand: 29. Dezember 2026, 02:58 Uhr, nach der siebten Runde. **Jede Zahl gehört zu einer von vier Arten:** *gemessen* am ganzen Modell, *Kernprobe* (an einem einzelnen Kern gemessen, mit künstlichen oder echten Gewichten, ohne ganzes Modell), *gerechnet* oder *vorläufig* (gemessen, während andere Programme liefen; die Wiederholung bei stillem Rechner ist eingereiht).
+Stand: 29. Dezember 2026, 02:58 Uhr, nach der siebten Runde. **Jede Zahl gehört zu einer von vier Arten:** *gemessen* am ganzen Modell, *Kernprobe* (an einem einzelnen Kern gemessen, mit künstlichen oder echten Gewichten, ohne ganzes Modell), *gerechnet* oder *vorläufig* (gemessen, während andere Programme liefen, oder mit zu wenigen Starts; eine Wiederholung ist geplant).
 Klammern zeigen die Spanne über die Serverstarts. **Gewinne überlappen sich und dürfen nicht addiert werden.** „Schritt“ ist ein Schreibschritt bei einem Nutzer.
 Klassen: *bitgleich* = gleiche Bits, *Rundung* = gleiche Formel, andere Reihenfolge der Summen, *Näherung* = gröbere Rechnung, *Ablauf* = nur anderer Zeitpunkt, *Entwürfe* = ändert nur Vorschläge, die das volle Modell prüft.
 
@@ -24,7 +24,7 @@ Klassen: *bitgleich* = gleiche Bits, *Rundung* = gleiche Formel, andere Reihenfo
 | Nullen-Kernel (0006) | 74 bis 91 % der Eingänge der zweiten Expertentabelle sind genau null (in sechs Schichten gezählt); ihre Spalten werden nicht gelesen | 1 Nutzer +11,5 % (zweite Reihe: +5,8 %), 8 Nutzer +21,2 % | gemessen, je 2 Starts | bitgleich mit Hummings wiederholbarem Modus |
 | **Nullen-Kernel ohne Matrixrechenwerk, geteilt (`GX_NULLSPRUNG_B3`)** | beim Schreiben mit bis zu 24 Zeilen sammeln 8 kleine Gruppen je Zeile die Eingänge ungleich null und summieren nur über sie | Schritt 22,06 → 21,28 ms (21,15–21,42), 1 Nutzer 79,0 → 81,8 Tokens/s, 8 Nutzer 249,4 → 263,2 (262,6–263,7); Lesen unverändert | gemessen, je 2 Starts | Rundung; auf den echten Tabellen bei 1 bis 16 Zeilen kein Wert anders |
 | **Router in 16 Bit mit kleinem Kern (0013)** | siehe „Router“ unten; die Abkling-Tabelle der Delta-Schichten nutzt ihn auch | Schritt 22,02 (21,99–22,04) → 21,06 ms (20,99–21,15), 1 Nutzer 80,2 → 83,2 Tokens/s, 8 Nutzer 248,8 → 251,9, 82.000 Tokens kalt 22,19 → 21,61 s | gemessen, je 4 Starts | Rundung |
-| **Runde 7: drei Teile fürs Schreiben (0014 bis 0016)** | siehe „Runde 7“ unten | Schritt, 8 Nutzer 47,3 → 44,6 ms, 1 Nutzer keine belegte Änderung; 1 Nutzer 89,9 (89,2–90,5) → 92,9 Tokens/s (92,2–93,5), 4 Nutzer 186,5 → 201,5, 8 Nutzer 268,7 (266,8–270,6) → 282,9 (282,4–283,3); **24.500 Tokens kalt 6,40 → 6,58 s, langsamer** | zusammen gemessen, je 2 Starts | Rundung |
+| **Runde 7: drei Teile fürs Schreiben (0014 bis 0016)** | siehe „Runde 7“ unten | Schritt, 8 Nutzer 47,3 → 44,6 ms, 1 Nutzer keine belegte Änderung; 1 Nutzer 89,9 (89,2–90,5) → 92,9 Tokens/s (92,2–93,5), 4 Nutzer 186,5 → 201,5, 8 Nutzer 268,7 (266,8–270,6) → 282,9 (282,4–283,3); **24.500 Tokens kalt 6,40 → 6,58 s, langsamer** | **vorläufig**: zusammen gemessen, je 2 Starts, weitere folgen | Rundung |
 | **Suchkern mit 4 Köpfen (0008)** | siehe „Lesekopf“ unten | 410.000 Tokens kalt: 166,4–169,9 → 132,8–135,4 s | gemessen, je 3 Läufe | gleiche Werte |
 | Suche auf 16 statt 32 Köpfe aufgefüllt (0007) | erster Schritt zu 0008 | 410.000 Tokens kalt −5,3 %, 16.400 neue Tokens −10,5 %; 98.000 Tokens kein Unterschied | gemessen, je 2 Starts | gleiche Formel |
 | Experten im zweiten Strom (0009) | Experten laufen neben statt nach der Attention | Schritt 24,56 → 22,39 ms, 1 Nutzer +11 %, 8 Nutzer gleich | gemessen, je 2 Starts | Ablauf |
@@ -57,6 +57,8 @@ Vier Stände in einer Reihe am 28. Dezember, je drei Starts im Wechsel, stiller 
 - Der Autor des Rezepts nennt 29,3 Tokens/s für das Original und 71,5 für E32, mit anderen Testfragen.
 
 ### Runde 7
+
+**Vorläufig: nur zwei Starts je Seite. Weitere Messrunden folgen, und die Zahlen hier werden ersetzt, auch wenn sie schlechter ausfallen.**
 
 Drei Teile, nur zusammen gemessen. Wie viel jeder einzelne im ganzen Modell beiträgt, können wir nicht sagen.
 
