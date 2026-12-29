@@ -41,6 +41,9 @@ kernels/search_head/bewertung.cu
 Used at run time, not included: Humming (https://github.com/vllm-project/humming, Apache License, Version 2.0). The kernels
 load through its runtime and read its weight layout.
 
+The output sieve (kernels/output_sieve/) estimates products from signs after a random rotation. The idea and its error bound are
+from RaBitQ (Gao and Long, SIGMOD 2024); the code is our own.
+
 Ideas without code: that skipping zero inputs of the second expert table works on GB10 was shown before us by
 Layr-Labs/cudafast-nemotron35-lightning-30b-a3b-engine, pull request 161. No code was taken from there.
 Summing over the non-zero inputs without the matrix unit, split into groups per row (kernels/zero_skip/gx_nullsprung_b3.py), was

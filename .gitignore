@@ -2,3 +2,6 @@ __pycache__/
 *.safetensors
 *draft-ids*.json
 *.env.local
+*.so
+richtungen.pt
+vectors.pt

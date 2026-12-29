@@ -1,0 +1,19 @@
+Starts: heute 2, Stapel 2 (A K)
+   1 Chats ms je Schritt      heute 20.16 / 20.29   Stapel 18.14 / 18.14   -10.3 % besser
+   1 Chats Tokens/s           heute 93.52 / 88.69   Stapel 104.92 / 102.64   +13.9 % besser
+   1 Chats Tokens je Schritt  heute 1.89 / 1.80   Stapel 1.90 / 1.86   +2.2 % (Bereiche ueberlappen)
+   2 Chats ms je Schritt      heute 26.45 / 26.41   Stapel 24.21 / 24.24   -8.3 % besser
+   2 Chats Tokens/s           heute 150.03 / 151.73   Stapel 165.42 / 167.85   +10.4 % besser
+   2 Chats Tokens je Schritt  heute 1.98 / 2.00   Stapel 2.00 / 2.03   +1.2 % (Bereiche ueberlappen)
+   4 Chats ms je Schritt      heute 35.96 / 36.31   Stapel 34.16 / 34.44   -5.1 % besser
+   4 Chats Tokens/s           heute 200.20 / 196.30   Stapel 213.14 / 210.47   +6.8 % besser
+   4 Chats Tokens je Schritt  heute 1.80 / 1.78   Stapel 1.82 / 1.81   +1.4 % besser
+   8 Chats ms je Schritt      heute 44.46 / 44.51   Stapel 42.63 / 42.66   -4.1 % besser
+   8 Chats Tokens/s           heute 284.46 / 282.24   Stapel 295.42 / 294.93   +4.2 % besser
+   8 Chats Tokens je Schritt  heute 1.58 / 1.57   Stapel 1.57 / 1.57   -0.1 % (Bereiche ueberlappen)
+   24.500 Tokens kalt, s        heute 6.60 / 6.41   Stapel 6.43 / 6.37
+   82.000 Tokens kalt, s        heute 21.54 / 21.53   Stapel 21.70 / 21.46
+
+Aufgaben, Runde 1 und 2 zusammen (Zahlenaufgaben richtig, Werkzeugaufrufe richtig)
+   heute 119 von 120, 96 von 96
+   Stapel 120 von 120, 96 von 96

@@ -148,6 +148,14 @@ Patches 0014 bis 0016 mit `kernels/parts/` und `kernels/zero_skip/gx_experten_di
 - **Textband:** Schon gesehener Text behält seine Tokens. Mit `GX_TEXTBAND_EIGEN=1` kommt die eigene Antwort des Modells mit genau den Tokens zurück, die es geschrieben hat; selten sind das andere, als der Zerleger für denselben Text wählen würde. Die Hashkette des Präfix-Cache nutzt andere Hashes, weiter SHA-256. Klasse: gleicher Text, selten andere Tokens.
 - **Ganzes Modell**, je vier Starts: 4 Nutzer +6,7 %, 8 Nutzer +5,2 % Tokens/s; bei 1 und 2 Nutzern ist nur der kürzere Schritt belegt (−0,9 % und −3,8 %). 24.500 Tokens kalt 1,7 % langsamer, nicht belegt. Güte, die geänderte Abnahmeregel und das zurückgenommene erste Einspielen: README, „Runde 7“.
 
+## 6d. Ausgabe-Sieb, im Einsatz seit 29. Dezember, 14:24 Uhr
+
+Die Ausgabeschicht läuft beim Schreiben nicht mehr in 4 Bit. Ein Steckbrief jeder Zeile (32 Hauptrichtungen in 4 Bit, 1.536 Vorzeichen) gibt eine obere Schranke, der Zufall beim Ziehen wird vorher bestimmt und addiert, und nur Zeilen, die noch gewinnen können, werden gerechnet, mit den 16-Bit-Originalgewichten. Die Entwurfsschicht nutzt denselben Kern.
+
+- **Klasse:** näher am Original als vorher, weil die Originalgewichte entscheiden. Ein Sieger geht nur verloren, wenn seine Schätzung um mehr als fünf Standardabweichungen danebenliegt; an 3.740 aufgenommenen Stellen ging keiner verloren, im laufenden Modell wichen 0 von 2.394 Tokens ab.
+- **Nicht erfasst:** Schritte mit `min_p`, `top_p`, `top_k`, Strafen oder Logprobs nutzen weiter die Ausgabeschicht in 4 Bit.
+- **Ganzes Modell**, je zwei Starts, zwei weitere folgen: 1 Nutzer +13,9 %, 2 Nutzer +10,4 %, 4 Nutzer +6,8 %, 8 Nutzer +4,2 % Tokens/s.
+
 ## 7. Versucht und nicht genutzt
 
 - **Router ohne Auffüllen auf 512 Zeilen:** Unser Schalter war wirkungslos. Der Codeweg läuft nur mit mehreren GPUs. Der zuerst gesehene Unterschied war Streuung.

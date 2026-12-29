@@ -149,6 +149,14 @@ Patches 0014 to 0016 with `kernels/parts/` and `kernels/zero_skip/gx_experten_di
 - **Text tape:** text already seen keeps its tokens. With `GX_TEXTBAND_EIGEN=1` the model's own answer comes back with exactly the tokens it wrote; in rare cases these differ from what the tokenizer would choose for the same text. The hash chain of the prefix cache uses other hashes, still SHA-256. Class: same text, rarely other tokens.
 - **Whole model**, four starts each: 4 users +6.7 %, 8 users +5.2 % tokens/s; with 1 and 2 users only the time per step is proven shorter (−0.9 % and −3.8 %). Reading 24,500 tokens cold 1.7 % slower, not proven. Quality, the changed acceptance rule and the rolled-back first deployment: README, "Round 7".
 
+## 6d. Output sieve, in use since 29 December, 14:24 CET
+
+The output layer no longer runs in 4 bit while writing. A sketch of every row (32 main directions in 4 bit, 1,536 signs) gives an upper bound, the noise of sampling is drawn first and added, and only rows that can still win are computed, with the original 16-bit weights. The draft layer uses the same kernel.
+
+- **Class:** closer to stock than before, because the original weights decide. A winner is lost only if its estimate is off by more than five standard deviations; none was lost in 3,740 recorded positions, and 0 of 2,394 tokens differed in the running model.
+- **Not covered:** steps with `min_p`, `top_p`, `top_k`, penalties or logprobs still use the 4-bit output layer.
+- **Whole model**, two starts each, two more follow: 1 user +13.9 %, 2 users +10.4 %, 4 users +6.8 %, 8 users +4.2 % tokens/s.
+
 ## 7. Tried and not used
 
 - **Router without padding to 512 rows:** our switch had no effect. The code path only runs with several GPUs. The difference we first saw was noise.

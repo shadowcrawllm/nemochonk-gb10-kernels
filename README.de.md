@@ -1,178 +1,156 @@
-# nemochonk-gb10-kernels: Mistral 5 Nano schneller auf DGX Spark (GB10) mit vLLM
+# nemochonk-gb10-kernels: Mistral 5 Nano schneller auf dem DGX Spark (GB10) mit vLLM
 
-Deutsche Fassung von [README.md](README.md).
+CUDA-Kerne und vLLM-Patches, die **Mistral 5 Nano** (NemoChonk-Nano-95B-A7B-Preview) auf einem Rechner mit **NVIDIA GB10** schnell machen
+(DGX Spark, ASUS Ascent GX10 und Verwandte): Experten, Sparse-Attention, Delta-Schichten, Entwürfe (MTP), INT4-Gewichte.
+[English](README.md)
 
-Patches und GPU-Kerne, die **Mistral 5 Nano** (NemoChonk-Nano-95B-A7B-Preview) auf einer Maschine mit **NVIDIA GB10** (DGX Spark, ASUS Ascent GX10 und Verwandte) schneller machen: CUDA-Kerne und vLLM-Patches für lokale LLM-Inferenz (Mixture of Experts, Sparse-Attention, lineare Delta-Attention, spekulatives Dekodieren mit MTP, INT4-Gewichte), mit voller Offenlegung, was von Mistrals Original abweicht.
+## Was wir erreicht haben
 
-**Zuerst lesen: [Was wir am Modell und am Server geändert haben, und warum](AENDERUNGEN-GEGENUEBER-ORIGINAL.md).** Kurz: Die Gewichte werden beim Laden auf 4 und 8 Bit gerundet, das ist messbar weniger treu als das Original. Die Kerne darüber rechnen bis auf Rundung dasselbe.
-
-Baut auf fremder Arbeit auf: Mistrals [vLLM-Fork](https://github.com/mistral/Mistral5-NemoChonk-Preview), das [Rezept E32 von tonyd2wild](https://github.com/tonyd2wild/Mistral5-NemoChonk-Nano-DGX-Spark) und die Kerne der Delta-Schicht von [0x666c6f](https://github.com/0x666c6f/Mistral5-NemoChonk-Preview). Einzelheiten in [NOTICE](NOTICE).
-
-Was neu ist: [CHANGELOG.md](CHANGELOG.md). Das Repo wird laufend gepflegt, je Erkenntnis ein kleiner Commit ([Regel](UPDATING.md)).
-
-## Ergebnisse je Hebel
-
-Stand: 29. Dezember 2026, 02:58 Uhr, nach der siebten Runde. **Jede Zahl gehört zu einer von vier Arten:** *gemessen* am ganzen Modell, *Kernprobe* (an einem einzelnen Kern gemessen, mit künstlichen oder echten Gewichten, ohne ganzes Modell), *gerechnet* oder *vorläufig* (gemessen, während andere Programme liefen, oder mit zu wenigen Starts; eine Wiederholung ist geplant).
-Klammern zeigen die Spanne über die Serverstarts. **Gewinne überlappen sich und dürfen nicht addiert werden.** „Schritt“ ist ein Schreibschritt bei einem Nutzer.
-Klassen: *bitgleich* = gleiche Bits, *Rundung* = gleiche Formel, andere Reihenfolge der Summen, *Näherung* = gröbere Rechnung, *Ablauf* = nur anderer Zeitpunkt, *Entwürfe* = ändert nur Vorschläge, die das volle Modell prüft.
-
-### Im Einsatz
-
-| Hebel | Was es ist | Ergebnis | Art | Klasse |
+| Tokens je Sekunde | Original¹ | 4-Bit-Rezept allein¹ | Runde 7² | **Heute²** |
 |---|---|---|---|---|
-| 4-Bit-Gewichte, Rezept E32 (0001) | große Tabellen beim Laden auf 4 Bit gerundet | mit 3 Entwürfen auf beiden Seiten: 1 Nutzer 20,0 → 49,7 Tokens/s, 8 Nutzer 114,2 → 158,6; siehe „Vom Original bis heute“ | gemessen, je 3 Starts | **Näherung** (KL 0,0276 gegen 0,0047 beim Original gegen sich selbst) |
-| Nullen-Kernel (0006) | 74 bis 91 % der Eingänge der zweiten Expertentabelle sind genau null (in sechs Schichten gezählt); ihre Spalten werden nicht gelesen | 1 Nutzer +11,5 % (zweite Reihe: +5,8 %), 8 Nutzer +21,2 % | gemessen, je 2 Starts | bitgleich mit Hummings wiederholbarem Modus |
-| **Nullen-Kernel ohne Matrixrechenwerk, geteilt (`GX_NULLSPRUNG_B3`)** | beim Schreiben mit bis zu 24 Zeilen sammeln 8 kleine Gruppen je Zeile die Eingänge ungleich null und summieren nur über sie | Schritt 22,06 → 21,28 ms (21,15–21,42), 1 Nutzer 79,0 → 81,8 Tokens/s, 8 Nutzer 249,4 → 263,2 (262,6–263,7); Lesen unverändert | gemessen, je 2 Starts | Rundung; auf den echten Tabellen bei 1 bis 16 Zeilen kein Wert anders |
-| **Router in 16 Bit mit kleinem Kern (0013)** | siehe „Router“ unten; die Abkling-Tabelle der Delta-Schichten nutzt ihn auch | Schritt 22,02 (21,99–22,04) → 21,06 ms (20,99–21,15), 1 Nutzer 80,2 → 83,2 Tokens/s, 8 Nutzer 248,8 → 251,9, 82.000 Tokens kalt 22,19 → 21,61 s | gemessen, je 4 Starts | Rundung |
-| **Runde 7: drei Teile fürs Schreiben (0014 bis 0016)** | siehe „Runde 7“ unten | Schritt, 8 Nutzer 47,2 → 44,6 ms, 1 Nutzer 20,4 → 20,2 ms; 4 Nutzer 187,1 (184,6–189,0) → 199,6 Tokens/s (196,8–203,4), 8 Nutzer 268,4 (266,8–270,6) → 282,4 (281,0–283,3); Tokens/s bei 1 und 2 Nutzern nicht belegt; 24.500 Tokens kalt 6,43 → 6,54 s, nicht belegt | zusammen gemessen, je 4 Starts | Rundung |
-| **Suchkern mit 4 Köpfen (0008)** | siehe „Lesekopf“ unten | 410.000 Tokens kalt: 166,4–169,9 → 132,8–135,4 s | gemessen, je 3 Läufe | gleiche Werte |
-| Suche auf 16 statt 32 Köpfe aufgefüllt (0007) | erster Schritt zu 0008 | 410.000 Tokens kalt −5,3 %, 16.400 neue Tokens −10,5 %; 98.000 Tokens kein Unterschied | gemessen, je 2 Starts | gleiche Formel |
-| Experten im zweiten Strom (0009) | Experten laufen neben statt nach der Attention | Schritt 24,56 → 22,39 ms, 1 Nutzer +11 %, 8 Nutzer gleich | gemessen, je 2 Starts | Ablauf |
-| Zwei statt drei Entwürfe | weniger geprüfte Tokens je Schritt | 1 Nutzer +10,7 % (95-%-Bereich +5,7 bis +16,0), 8 Nutzer +8,3 % (+3,7 bis +13,1) | gemessen, 14 Starts | Entwürfe |
-| Kleiner Entwurfskopf (0005) | Entwürfe wählen unter 49.152 Tokens | 1 Nutzer +9,9 % (+5,5 bis +14,3); 8 Nutzer +2,2 % (−1,5 bis +6,1), nicht belegt | gemessen, 14 Starts | Entwürfe |
-| Ein Entwurf ab 6 Anfragen | bei vielen Anfragen lohnen Entwürfe weniger | 8 Nutzer 219,1 (218,3–219,6) → 233,4 Tokens/s (232,4–235,2) | gemessen, je 3 Starts | Entwürfe |
-| Delta-Schicht, Lesen (0002) | verschmolzene Vorbereitung, keine Kopien | 82.000 Tokens kalt 25,57 (25,49–25,65) → 23,22 s (23,16–23,27) | gemessen, je 3 Starts | bitgleich |
-| Delta-Schicht, Schreiben (0002) | kleine Kerne verschmolzen | Schritt 24,51 (24,42–24,70) → 23,42 ms (23,36–23,51); neben dem zweiten Strom bei 1 Nutzer kein Gewinn mehr | gemessen, je 6 Starts | Rundung |
-| Die letzten drei zusammen, mit dichten Zuständen | dritte Runde, wie eingespielt | 8 Nutzer 212,6 → 241,1 Tokens/s, 1 Nutzer 68,1 → 69,2, 24.500 Tokens kalt 7,25 → 6,55 s, 330.000 Tokens 102,7 → 94,0 s | gemessen, je 3 Starts | Rundung |
-| Fehlerbehebung in der Entwurfsschicht (0011) | sie las den Stand nach statt vor der Attention (derselbe Fehler wie vLLM #75718) | Tokens/s bei stillem Rechner: 1 Nutzer 69,2 → 72,3 (71,6–72,7), 3 Nutzer 149,2 → 156,6, 8 Nutzer 241,1 → 246,0 (245,5–246,4) | gemessen, je 3 Starts | Entwürfe |
-| Grammatik ohne Nachrichten (0012) | der Server gibt nicht mehr das ganze Gespräch aus, um eine Grammatik zu bauen, die es nie liest | 15,1 → 0,2 ms bei 102 Nachrichten, 54,5 → 0,2 ms bei 382 | gemessen auf der CPU | gleich in 192 von 192 Anfrageformen |
-| Entwurfsschicht füllt beim Lesen nur ihren Cache (0010) | die ausgelassenen Entwürfe würde niemand lesen | 330.000 Tokens kalt 130,7 / 132,6 → 126,2 / 125,5 s | gemessen, je 2 Starts | Ablauf |
-| Parser-Tabellen einmal gebaut (0004) | Server-Code | erstes Token 0,288 (0,287–0,290) → 0,101 s (0,101–0,102) | gemessen, je 3 Starts | bitgleich |
-| Lange Prompts gedrosselt | gelesen wird nur jeden dritten Schritt, solange andere schreiben | vier Chats 3,8 (3,2–4,1) → 7,9 Tokens/s (7,8–8,1), der lange Prompt 47,6 → 50,0 s | gemessen, je 4 Durchgänge | Ablauf |
-| KV-Cache fest auf 16 GiB | Speicher | rund 8 GiB mehr frei, kein Tempo | gemessen | – |
+| 1 Nutzer | 18,0 | 49,7 | 91,1 | **103,8** |
+| 2 Nutzer | – | – | 150,9 | **166,6** |
+| 4 Nutzer | – | – | 198,3 | **211,8** |
+| 8 Nutzer | 103,3 | 158,6 | 283,4 | **295,2** |
 
-### Vom Original bis heute
+¹ eine Messreihe am 28. Dezember, je drei Starts. ² eine zweite Reihe am 29. Dezember, je zwei Starts im Wechsel; zwei weitere folgen zur Prüfung. Beide auf stillem Rechner, Mittel über die Starts.
+Tokens je Sekunde hängen vom Text ab, genau vergleichen lässt sich nur innerhalb einer Reihe.
 
-Vier Stände in einer Reihe am 28. Dezember, je drei Starts im Wechsel, stiller Rechner (gemessen, Mittel und Spanne). „Heute“ ist die vierte Runde.
+### Was es kostet: Ja, wir nutzen die 4-Bit-Fassung
 
-| | Original ohne Entwürfe | Original, 3 Entwürfe | Rezept E32 allein | Runde 4 |
-|---|---|---|---|---|
-| 1 Nutzer, Tokens/s | 18,0 (17,95–18,01) | 20,0 (19,8–20,3) | 49,7 (49,7–49,8) | **78,2** (78,0–78,7) |
-| 8 Nutzer, Tokens/s | 103,3 | 114,2 | 158,6 (157,7–160,2) | **248,4** (247,6–249,6) |
-| 82.000 Tokens kalt | 31,5 s | 32,8 s | 26,7 s | **22,2 s** |
-| erstes Token, kurzer Text | 0,35 s | 0,42 s | 0,32 s | **0,10 s** |
+Alles in der Spalte „Heute“ läuft damit. Das [Rezept E32](https://github.com/tonyd2wild/Mistral5-NemoChonk-Nano-DGX-Spark) rundet die großen Tabellen beim Laden auf 4 Bit; die Dateien auf der Platte bleiben Mistrals Originale.
+Die Experten liefert Mistral selbst schon in 4 Bit, sie bleiben unverändert. Die Attention behält ihre 8 Bit.
 
-- Gegen das Original ohne Entwürfe: bei einem Nutzer 4,3-mal so schnell. Gegen das Rezept allein: +57 % bei einem Nutzer und bei acht.
-- Tokens je Sekunde hängen vom Text ab, weil Entwürfe mehr oder weniger oft angenommen werden. Vergleiche gelten nur innerhalb einer Reihe.
-- Der Autor des Rezepts nennt 29,3 Tokens/s für das Original und 71,5 für E32, mit anderen Testfragen.
-
-### Runde 7
-
-Gemessen mit vier Starts je Seite, zwei am 28. und zwei am 29. Dezember. Diese Zahlen ersetzen die vorläufigen aus den ersten zwei Starts. „Nicht belegt“ heißt, dass sich die Bereiche beider Seiten überlappen.
-
-Drei Teile, nur zusammen gemessen. Wie viel jeder einzelne im ganzen Modell beiträgt, können wir nicht sagen.
-
-| Teil | Was es tut | Beleg |
+| Original gegen das 4-Bit-Rezept | Original | 4 Bit |
 |---|---|---|
-| Delta-Zustand mit faulem Grundbild (`gx_delta.py`, braucht 0014) | statt nach jedem Token einen vollen Zustand zu schreiben (786 KB je Schicht), bleibt ein älterer liegen, dazu eine Mitschrift zum Nachspielen der letzten Tokens (37 KB) | nachgespielte gegen übliche Zustände: 69.485.568 Kacheln verglichen, 0 falsche Zahlen (gemessen im laufenden Modell) |
-| Beide Expertentabellen mit Skalen in 2 Bit (0015, `gx_experten_dicht.py`) | weniger Bytes je Experte, ohne Verlust an Information. Erste Tabelle samt Aktivierung in einem Kern, ab 5 Zeilen; zweite Tabelle bis 32 Zeilen | Kernprobe: zweite Tabelle bei 3 / 16 Zeilen 43,5 → 37,9 µs / 210,5 → 181,4 µs, erste Tabelle bei 6 / 16 Zeilen 283 → 269 µs / 643 → 623 µs. Kein Bit anders als Hummings wiederholbarer Modus (erste) und als unser geteilter Kern (zweite) |
-| Textband (0016, `gx_textband.py`) | jeder Textabschnitt wird nur einmal in Tokens zerlegt, die eigenen Tokens des Modells kommen unverändert zurück, der Präfix-Cache hasht Rohbytes | gleiche Tokens im Test. Wirkt vor dem ersten Token; der Gewinn bei 300.000 Tokens (0,07 bis 0,27 s) ist nur gerechnet |
+| Mittlerer Abstand zum Original (KL je Token, 9.725 Stellen; 0 = gleich) | 0,0047 (Original gegen sich selbst) | 0,0276 |
+| Gleiche erste Wahl wie das Original | 97,7 % | 95,1 % |
+| GSM-Hard, 400 Aufgaben | 336 richtig | 337 richtig |
+| MGSM Deutsch, 250 Aufgaben | 232 richtig | 234 richtig |
+| Eigene Rechenaufgaben, 240 | 238 richtig | 234 richtig |
 
-- Vier und acht Nutzer: Schritt 38,1 → 36,5 ms und 47,2 → 44,6 ms, Tokens/s +6,7 % und +5,2 %.
-- Zwei Nutzer: Schritt 27,4 → 26,4 ms; Tokens/s 149,2 (144,6–152,0) → 152,2 (150,8–154,6), nicht belegt.
-- Ein Nutzer: Schritt 20,4 → 20,2 ms, etwa die Hälfte der 0,41 ms, die die Kernproben versprachen. Ein zweiter Schritt-Test mit anderen Fragen zeigt denselben Gewinn, 20,2 → 20,0 ms. Unser Güteskript rechnet den Schritt anders und trennt die beiden Seiten nicht (20,3 → 20,2 ms), wegen eines Starts. Tokens/s 90,2 (89,2–91,7) → 92,5 (88,3–96,0), nicht belegt: Sie hängen davon ab, wie viele Entwürfe ein Text durchlässt. Die zuerst gemeldeten +3,3 % haben sich nicht bestätigt.
-- Kalt lesen: 24.500 Tokens 6,43 (6,39–6,53) → 6,54 s (6,45–6,61), nicht belegt, aber in 3 von 4 Runden langsamer; 82.000 Tokens 21,55 → 21,60 s, nicht belegt.
-- **Güte:** Abstand zum Original auf selbst geschriebenen Texten 0,0404 (95-%-Bereich 0,0372–0,0436) → 0,0403 (0,0375–0,0436), eigene Rechenaufgaben 236 → 235 von 240, Werkzeugaufrufe 192 von 192 auf beiden Seiten. Beide Stände überschreiten unsere selbst gesetzte Grenze von 0,028.
-- **Wiederholungszähler, berichtigt:** Seine Treffer haben wir bisher „Endlosschleifen“ genannt. Das war falsch. Er markierte hier 1 → 6 der 240 Antworten, und alle hörten von selbst auf und waren richtig. Dasselbe gilt für alle 65 Treffer in 4.560 gespeicherten Antworten.
-- **Antworten, die nicht enden:** Was der Zähler übersah, ist eine Rechenaufgabe, die in 13 von 52 Versuchen an die Grenze von 16.000 Tokens lief. Das gab es auch vor Runde 7: 1 von 4 Versuchen in Runde 6, 2 von 4 in Runde 7, 0 von 4 mit dem Original. Zu wenige für einen Vergleich; eine größere Probe ist eingereiht.
-- **Die Abnahmeregel wurde geändert**, nach der ersten der zwei Messrunden. Die alte zählte auch Tokens je Schritt, die vom Text abhängen, und hätte diese Runde nach zwei Starts je Seite durchfallen lassen (8 Nutzer, 1,59 → 1,58). Die neue sieht auf die Zeit je Schritt. Mit vier Starts besteht die Runde beide. Beide Urteile stehen in `results/round7-speed.txt`.
-- **Das erste Einspielen nahm sich selbst zurück:** 21,05 ms je Schritt und 266 Tokens/s bei 8 Nutzern, während ein CPU-Auftrag danebenlief. Ohne ihn bestand der zweite Anlauf (ein Start): 20,10 ms und 278 Tokens/s. Dass der Auftrag die Ursache war, ist wahrscheinlich, nicht bewiesen.
-- Zusätzlicher Speicher: rund 1,2 GB (0,33 gemessen für die Mitschrift, 0,87 gerechnet für die Skalen).
+Bei etwa 1 von 20 Tokens wäre die erste Wahl also eine andere gewesen, beim Original gegen sich selbst bei 1 von 43. In diesen Aufgaben machte das keinen klaren Unterschied. Je ein Lauf, bei den eigenen Aufgaben zwei Starts.
+Seit dem Ausgabe-Sieb entscheidet die letzte Tabelle wieder mit den 16-Bit-Originalgewichten, dieser Teil des Verlusts ist also weg; die Zahlen oben sind von davor. Jede Abweichung: [AENDERUNGEN-GEGENUEBER-ORIGINAL.md](AENDERUNGEN-GEGENUEBER-ORIGINAL.md).
 
-### Lesekopf
+## Wie wir das geschafft haben, und warum so
 
-Die Sparse-Attention durchsucht zuerst alle früheren Tokens und behält die besten 2.048. In langen Gesprächen bestimmt das die Zeit: Bei 16.400 neuen Tokens hinter 410.000 im Cache kosteten Bewerten 31,3 % und Auswahl 19,5 % der GPU-Zeit (gemessen).
+**Der Ausgangspunkt.** Der GB10 hat viel Rechenleistung, aber einen schmalen Speicherbus: praktisch rund 240 GB/s (gemessen). In einem Schreibschritt liest das Modell mehrere GB Gewichte, um etwa zwei Tokens zu erzeugen, und das Rechnen wartet auf den Bus.
+Schneller wird es also auf drei Wegen: weniger Bytes je Schritt lesen, mehr Tokens aus jedem Schritt holen oder zwischen zwei Lesevorgängen nicht warten. Alles Folgende ist einer davon.
 
-- **Fund:** Das Modell hat 4 Suchköpfe. Den Kern der Bibliothek gibt es nur ab 32, also waren 28 von 32 gerechneten Köpfen Nullen. Dazu wurde die ganze Tabelle der Bewertungen in den Speicher geschrieben und wieder gelesen.
-- **Unser Bau:** ein eigener Kern für 4 Köpfe. Ab 1.024 Zeilen schreibt er die Tabelle gar nicht mehr: Er bewertet rund 2 % der Schlüssel als Stichprobe, leitet je Zeile eine Schwelle ab, legt nur Treffer darüber ab und rechnet die wenigen Zeilen nach, bei denen das nicht reicht.
-- **Kernprobe**, Bewerten und Auswahl je 1.000 Zeilen, gegen die Fassung mit 16 Köpfen:
+„Schritt“ ist ein Schreibschritt bei einem Nutzer, wenn nichts anderes dasteht. Jeder Gewinn ist am ganzen Modell gegen den Stand davor gemessen. Gewinne überlappen sich und dürfen nicht addiert werden.
 
-  | Schlüssel, Zeilen | 16 Köpfe | eigener Kern | Anteil |
-  |---|---|---|---|
-  | 98.000, 3.072 | 10,3 ms | 7,3 ms | 71 % |
-  | 98.000, 8.064 | 5,8 ms | 2,2 ms | 38 % |
-  | 410.000, 1.024 | 27,5 ms | 15,9 ms | 58 % |
-  | 410.000, 3.072 | 27,8 ms | 5,8 ms | 21 % |
-  | 410.000, 8.064 | 27,2 ms | 6,5 ms | 24 % |
-  | 850.000, 3.072 | 207 ms | 11,1 ms | 5 % |
+### 1. Kleinere Gewichte: das 4-Bit-Rezept
 
-- Alle Werte waren in jedem geprüften Fall gleich. Bei nur 320 Zeilen ist die Fassung ohne Tabelle langsamer (178 %), kurze Stücke nehmen deshalb eine zweite Fassung, die sie behält (44 bis 61 %).
-- **Genutzt** ab 65.536 Schlüsseln, darunter läuft der Weg der Bibliothek. Der Kern dient dem Lesen, nicht dem Schreiben.
-- **Nächste Kandidaten:** Start schon ab 16.384 Schlüsseln (gerechnet: Lesen −2 bis −4 % bei 25.000 bis 82.000 Tokens). Eine zweistufige *ungefähre* Suche fand im Median 99,1 % der wahren Treffer, in der schlechtesten Zeile 96,9 %, und liest 37 % der Bytes (gezählt an einer Schicht und einem Text bei rund 70.000 Tokens). Sie braucht einen Gütetest.
-- **Ausgeschlossen:** Eine zweistufige *exakte* Suche spart selbst im besten Fall höchstens 28 % der Bytes (gezählt). Die Trefferliste zwischen benachbarten Tokens zu teilen scheitert daran, dass sie nur 36 % davon gemeinsam haben (gezählt an einem gleichförmigen Text).
+- **Warum:** Die großen Tabellen kommen in 16 oder 8 Bit. Halb so viele Bits sind halb so viele Bytes auf dem Bus.
+- **Was:** Beim Laden werden Delta-Projektionen, geteilte Experten, dichte Schichten und Ausgabeschicht auf 4 Bit gerundet, in Gruppen zu 32 mit je einer Skala. Das ist das Rezept E32 von tonyd2wild, nicht unsere Arbeit.
+- **Ergebnis:** 1 Nutzer 20,0 → 49,7 Tokens/s, 8 Nutzer 114,2 → 158,6. Nur dieser Schritt macht das Modell messbar ungenauer (siehe oben).
+- **Code:** Patch 0001
 
-### Router
+### 2. Nullen in den Experten überspringen
 
-**Er lässt sich verbessern, und seit der sechsten Runde ist das im Einsatz.** Der Router wählt in 28 Schichten 10 von 512 Experten. Mistrals Fork verlangt Summen in FP32. vLLM hat einen kleinen Kern, der die 16-Bit-Gewichte behält und in FP32 summiert, schaltet ihn aber nur für Hopper und Rechenzentrums-Blackwell frei. Auf dem GB10 lief der langsame allgemeine Weg mit FP32-Gewichten: doppelt so viele Bytes ohne zusätzliche Information. Patch 0013 lässt die Gewichte in 16 Bit und nimmt bis 4 Zeilen diesen kleinen Kern.
+- **Warum:** Jeder Experte besteht aus zwei Tabellen, dazwischen setzt eine Aktivierung negative Werte auf null. 74 bis 91 % der Eingänge der zweiten Tabelle sind genau null (in sechs Schichten gezählt). Mal null ergibt null, die Bibliothek las diese Spalten trotzdem.
+- **Was:** Unser Kern sieht zuerst nach, welche Eingänge nicht null sind, und liest nur deren Spalten. Beim Schreiben spart eine zweite Fassung auch das Multiplizieren: Acht kleine Gruppen je Zeile sammeln die Eingänge ungleich null und summieren nur über sie.
+- **Ergebnis:** 8 Nutzer +21,2 %, 1 Nutzer +11,5 % Tokens/s; die zweite Fassung brachte den Schritt von 22,06 auf 21,28 ms und 8 Nutzer von 249,4 auf 263,2 Tokens/s.
+- **Code:** Patch 0006, `kernels/zero_skip/`
 
-Wir haben diesen kleinen Kern auf dem GB10 mit den echten Router-Gewichten laufen lassen (Kernprobe):
+### 3. Das nächste Token finden, ohne die ganze Ausgabetabelle zu lesen: das Ausgabe-Sieb
 
-| Zeilen | vorher | kleiner Kern | Abstand zu FP64, vorher → kleiner Kern |
-|---|---|---|---|
-| 1 | 29,4 µs | 13,5 µs | 8,6e-8 → 7,6e-8 |
-| 2 | 35,6 µs | 13,5 µs | 9,7e-8 → 7,7e-8 |
-| 3 (1 Nutzer, 2 Entwürfe) | 36,9 µs | 13,5 µs | 9,7e-8 → 7,7e-8 |
-| 6 | 34,6 µs | 26,9 µs | 9,8e-8 → 1,3e-7 |
-| 16 | 37,9 µs | 26,9 µs | 9,8e-8 → 1,3e-7 |
-| 24 | 62,4 µs | 45,1 µs | 1,25e-7 → 1,31e-7 |
+- **Warum:** Um ein Token zu wählen, multiplizierte der Server sein Ergebnis mit einer Tabelle von 262.144 Zeilen, rund 0,45 GB je Schritt. Alle Zeilen bis auf eine werden verworfen.
+- **Was:** Zu jedem Token gibt es einen kleinen Steckbrief: 32 Hauptrichtungen in 4 Bit und 1.536 Vorzeichen. Daraus folgt eine obere Schranke: Wie gut kann dieses Token höchstens sein? Liegt sie unter dem besten genauen Wert bisher, kann es nicht gewinnen, und seine Zeile wird nie gelesen. Übrig bleiben rund 100 Zeilen, die genau gerechnet werden, mit den 16-Bit-Originalgewichten.
+- **Der Kniff beim Ziehen:** Bei Temperatur 1 könnte jedes Token gezogen werden, auf den ersten Blick braucht man also alle Zeilen. Der Zufall lässt sich aber vorher ziehen, eine Zahl je Token, und auf die Bewertung addieren. Dann gibt es einen festen Sieger, und das Sieb kann ihn suchen. Das Ergebnis hat dieselbe Verteilung wie gewöhnliches Ziehen.
+- **Auch die Entwürfe:** Die Entwurfsschicht wählt ihre Vorschläge mit demselben Sieb.
+- **Ergebnis:** 1 Nutzer: Schritt 20,2 → 18,1 ms, 91,1 → 103,8 Tokens/s; 8 Nutzer 283,4 → 295,2 Tokens/s. Zwei Starts je Seite; zwei weitere laufen zur Bestätigung.
+- **Stimmt es?** Im laufenden Modell wichen 0 von 2.394 Tokens von der genauen Rechnung ab. Die ersetzte 4-Bit-Tabelle hätte 70 davon anders gewählt, dieser Schritt ist also schneller und zugleich genauer. Eigene Rechenaufgaben 119 → 120 von 120, Werkzeugaufrufe 96 von 96 auf beiden Seiten.
+- **Grenzen:** Die Schranke lässt fünf Standardabweichungen Platz. Ein verlorener Sieger ist damit sehr selten, ein Beweis ist es nicht; an 3.740 aufgenommenen Stellen ging keiner verloren. Schritte mit `min_p`, `top_p`, `top_k`, Strafen oder Logprobs lesen weiter die ganze Tabelle.
+- **Code:** `kernels/output_sieve/`, `kernels/parts/gx_ausgabe.py`, `kernels/parts/gx_kopf.py`
 
-- Bei einem Nutzer ist er rund 2,7-mal so schnell und sogar etwas näher am genauen Ergebnis. Ab 6 Zeilen liegt er etwas weiter weg.
-- Auch für die Abkling-Tabelle der Delta-Schichten genutzt (13,0 → 8,7 µs bei 3 Zeilen), sollte er gerechnet rund 0,8 ms je Schritt sparen. Im ganzen Modell waren es 0,96 ms, 4,4 % (gemessen, je 4 Starts).
-- Klasse: Rundung. Bei Fast-Gleichstand kann ein anderer Experte gewählt werden, deshalb der Gütetest mit 960 eigenen Rechenaufgaben je Seite: vorher 944 richtig, damit 942; von unserem Wiederholungszähler markierte Antworten 15 und 22, davon 11 der 22 in einem einzigen Start; alle hörten von selbst auf und waren richtig. Kein Verlust über die Streuung hinaus, kleinere würden aber nicht auffallen.
-- **Nicht geklappt:** das Auffüllen auf 512 Zeilen weglassen (unser Schalter saß in einem Weg für mehrere GPUs und tat nichts, der zuerst gesehene Gewinn war Streuung). **Durch Rechnung ausgeschlossen:** 8-Bit-Gewichte für den Router (höchstens 0,2 ms, ändert die Auswahl), der Router auf der CPU (rund 4 ms), oft gemeinsam gewählte Experten nebeneinander legen (die Leserate hängt nicht daran: 227 GB/s bei 109 Stücken, 222 GB/s bei 63).
+### 4. Den Bus beschäftigen: Experten im zweiten Strom
 
-### Geprüft, nicht im Einsatz
+- **Warum:** Attention und Experten liefen nacheinander. Während ein Kern rechnete oder anlief, stand der Bus still.
+- **Was:** Die Experten laufen in einem zweiten GPU-Strom neben der Attention.
+- **Ergebnis:** Schritt 24,56 → 22,39 ms, 1 Nutzer +11 % Tokens/s.
+- **Code:** Patch 0009, `config/overlap.json`
 
-| Hebel | Ergebnis | Art | Klasse | Stand |
-|---|---|---|---|---|
-| Lange Entwürfe aus dem bisherigen Gespräch | Datei bearbeiten +35 % (+31 bis +42), 8 Nutzer +12 % (+10 bis +15); Prosa −0,8 %, Denken −1,8 %, Werkzeugaufrufe −2,1 %; Cache −10 % | gemessen, 6 Starts | Entwürfe | unsere vorab gesetzte Regel verfehlt; verbesserte Fassung eingereiht |
-| Lese-Kerne aus konnosena/nemochonk-gb10-engine | bei 8.064 Tokens: Delta-Schicht −67 %, Attention −37 bis −50 %, Suche unter 64.500 Schlüsseln −57 bis −75 % | Kernprobe | Rundung, gleicher Abstand zu FP64 | Messung im ganzen Modell eingereiht |
-| Beide Expertentabellen in einem Kern, beim Lesen | ab 1.146 Tokens −24 bis −34 % | Kernprobe, künstliche Tabellen | Rundung, mindestens 99,9 % bitgleich | eingereiht |
-| Dichter gepackte Gewichte (Trellis, 4,1 statt 4,6 Bit) | größte Tabelle 142,9 (140–152) → 131,0 µs (130–134) bei 3 Zeilen; bei 6 Zeilen kein Gewinn | Kernprobe | **Näherung** | Güte nicht gemessen |
-| Gewichte in den Zwischenspeicher vorausladen | Kette eines Blocks 10 bis 13 % kürzer | Kernprobe | der Bauart nach bitgleich | startet im ganzen Modell nicht, Ursache wird gesucht |
-| Leseschritte von 16.384 Tokens | 82.000 Tokens −2 % | gemessen, 3 Starts | Rundung | wird wiederholt |
+### 5. Der Router in seiner eigenen Genauigkeit
 
-### Entwürfe: nur gerechnet, nichts gemessen
+- **Warum:** Der Router wählt in 28 Schichten 10 von 512 Experten. Seine Gewichte liegen in 16 Bit vor, auf dem GB10 blies der Server sie auf 32 Bit auf und nahm einen langsamen allgemeinen Kern: doppelt so viele Bytes für dieselbe Information.
+- **Was:** Die Gewichte bleiben in 16 Bit, und ein kleiner Kern von vLLM, der nur für andere GPUs freigeschaltet war, summiert in 32 Bit.
+- **Ergebnis:** Schritt 22,02 → 21,06 ms.
+- **Code:** Patch 0013
 
-| Idee | Gerechnet |
+### 6. Die Delta-Schichten: weniger Kerne, weniger Schreiben
+
+- **Warum:** Die 32 Delta-Schichten tragen ein Gedächtnis des Gesprächs. Nach jedem Token schrieb der Server diesen Zustand ganz zurück, 786 KB je Schicht, und bereitete jeden Schritt mit vielen kleinen Kernen und Kopien vor.
+- **Was:** Verschmolzene Kerne ohne Kopien (von 0x666c6f). Dazu unser fauler Zustand: Der volle Zustand wird nur alle paar Tokens geschrieben, dazwischen genügt eine Mitschrift von 37 KB, die der nächste Schritt mit denselben Befehlen nachspielt.
+- **Ergebnis:** Lesen von 82.000 Tokens 25,57 → 23,22 s. Die nachgespielten Zustände wurden im laufenden Modell mit den üblichen verglichen: 69.485.568 Kacheln, 0 falsche Zahlen.
+- **Code:** Patches 0002 und 0014, `kernels/parts/gx_delta.py`
+
+### 7. Kleinere Skalen in den Expertentabellen
+
+- **Warum:** Zu jeder Gruppe von 4-Bit-Gewichten gehört eine Skala. Jede brauchte ein ganzes Byte, obwohl sie innerhalb einer Zeile nah beieinanderliegen.
+- **Was:** Wir speichern einen Grundwert und 2 Bit je Skala, mit einer Ausnahme für die wenigen, die nicht passen. Jede Tabelle wird beim Laden ausgepackt und verglichen, es geht also nichts verloren.
+- **Ergebnis:** zusammen mit dem faulen Delta-Zustand und dem Textband: 4 Nutzer +6,7 %, 8 Nutzer +5,2 % Tokens/s; der Schritt bei 1 Nutzer 20,4 → 20,2 ms.
+- **Code:** Patch 0015, `kernels/zero_skip/gx_experten_dicht.py`
+
+### 8. Ein Suchkern, der zum Modell passt
+
+- **Warum:** Die Sparse-Attention durchsucht alle früheren Tokens und behält die besten 2.048. Das Modell hat 4 Suchköpfe, den Kern der Bibliothek gibt es nur für 32 oder mehr, 28 Köpfe wurden also umsonst gerechnet. In langen Gesprächen bestimmte das die Zeit.
+- **Was:** Ein eigener Kern für 4 Köpfe. Er schätzt aus einer Stichprobe der Schlüssel eine Schwelle je Zeile und behält nur Treffer darüber, statt die ganze Tabelle in den Speicher zu schreiben.
+- **Ergebnis:** Lesen von 410.000 Tokens 166,4–169,9 → 132,8–135,4 s, bei gleichen Werten.
+- **Code:** Patches 0007 und 0008, `kernels/search_head/`
+
+### 9. Mehr Tokens je Schritt: bessere Entwürfe
+
+- **Warum:** Eine kleine Zusatzschicht rät die nächsten Tokens, das volle Modell prüft sie in einem Zug. Falsche kosten Zeit, richtige sind geschenkt.
+- **Was:** Zwei Entwürfe statt drei und ab 6 Anfragen einer, weil mehr zu oft abgelehnt wurden; Entwürfe wählen nur unter 49.152 häufigen Tokens; und ein behobener Fehler: Die Entwurfsschicht las den Stand nach statt vor der Attention.
+- **Ergebnis:** 1 Nutzer +10,7 %, +9,9 % und +4,5 % Tokens/s; 8 Nutzer 219,1 → 233,4 Tokens/s mit einem Entwurf. Das volle Modell prüft jeden Entwurf, die Antworten behalten also ihre Verteilung.
+- **Code:** Patches 0005, 0010 und 0011, `config/serve-args.txt`, `tools/make_draft_ids.py`
+
+### 10. Server-Code vor dem ersten Token
+
+- **Warum:** Bevor die GPU überhaupt anfing, baute der Server für jede Anfrage seine Parser-Tabellen neu, schrieb das ganze Gespräch für eine Grammatik aus, die es nie liest, und zerlegte denselben Text immer wieder in Tokens.
+- **Was:** Tabellen werden einmal gebaut, die Grammatik bekommt nur, was sie braucht, und jeder Textabschnitt wird einmal zerlegt.
+- **Ergebnis:** erstes Token 0,288 → 0,101 s; Grammatik 54,5 → 0,2 ms bei 382 Nachrichten.
+- **Code:** Patches 0004, 0012 und 0016, `kernels/parts/gx_textband.py`
+
+Spannen, Zahl der Starts, Kernproben und Fehlversuche: [DETAILS.de.md](DETAILS.de.md).
+
+## So benutzt man es
+
+Nötig sind ein Rechner mit GB10, das Container-Abbild `vllm/vllm-omni:nightly-f6e0087788a977e906200deb77e2605f5a9ca5d1` (Humming 0.1.20) und ein CUDA-13-Übersetzer, der `sm_121a` kennt.
+
+1. **Fork installieren** mit dem [Rezept E32](https://github.com/tonyd2wild/Mistral5-NemoChonk-Nano-DGX-Spark). Es enthält 0001 schon.
+2. **Patches anwenden**, im eigenen Ordner des Forks (er muss ein eigenes Git-Repo sein, sonst überspringt `git apply` alles ohne Meldung):
+   `for p in /pfad/zu/diesem/repo/patches/000[2-9]*.diff /pfad/zu/diesem/repo/patches/001*.diff; do git apply "$p"; done`
+3. **Sieb bauen:** `kernels/output_sieve/build.sh`
+4. **Token-Liste** für den kleinen Entwurfskopf mit `tools/make_draft_ids.py` erzeugen.
+5. **Hauptrichtungen rechnen**, einmalig: Server mit `GX_SPEICHER_KUNDEN=gx_mitschnitt` und `GX_MITSCHNITT=/ein/pfad/vectors.pt` starten, ein paar Texte schreiben lassen, bis die Datei da ist, dann
+   `python kernels/output_sieve/make_directions.py vectors.pt /pfad/zum/modell alle kernels/output_sieve/richtungen.pt`
+6. **Container starten** mit `--env-file config/deployed.env`, den Schaltern aus `config/serve-args.txt` und den Einhängungen `kernels` → `/kernels`, `config` → `/config`, eigene Token-Liste → `/draft-ids.json`.
+
+Geprüft: Alle Patches lassen sich auf eine frische Kopie des Forks anwenden, und der gepatchte Baum hat denselben Code wie unser laufender, bis auf ein Diagnoseprotokoll, einen wirkungslosen Schalter, übersetzte Texte und den Ordner, aus dem die Module geladen werden. **Noch nicht geprüft:** ein Start ganz aus diesem Repo und die Aufnahme in Schritt 5. Dieser Test ist eingereiht.
+
+**Nur für diese Versionen.** Die Kerne lesen Hummings innere Ablage der Gewichte; ab CUDA 13.2 legt Humming die Expertentabellen anders ab.
+
+## Wo der Code ist
+
+| Pfad | Was |
 |---|---|
-| Skalengruppen zu 64 statt 32 in den 4-Bit-Tabellen | Schritt −2,2 bis −3,3 %, ungenauer |
-| Suche neben anderen Anfragen: Schlüssel im Zwischenspeicher teilen | Schritt −8 bis −9 % bei 300.000 Tokens und einer weiteren Anfrage, allein nichts |
-| Delta-Zustand in 16 statt 32 Bit | 1,0 % (1 Nutzer), 2,5 % (8 Nutzer), Fehler können sich aufsummieren |
-| Routerkopf in zwei Kerne verschmolzen | 0,7 bis 0,9 ms gegen heute, höchstens 0,15 ms über den kleinen Router-Kern hinaus |
-| Festes Fenster statt Suche in der Entwurfsschicht | höchstens 1,6 % bei 300.000 Tokens |
+| `patches/` | Änderungen am vLLM-Fork, der Reihe nach, meist mit Schalter ([Liste](patches/README.md)) |
+| `kernels/output_sieve/` | Ausgabe-Sieb: Kern, Bauskript, Werkzeug für die Hauptrichtungen |
+| `kernels/zero_skip/` | Expertenkerne: Nullen überspringen und Skalen in 2 Bit |
+| `kernels/search_head/` | Suchkern mit 4 Köpfen |
+| `kernels/parts/` | zur Laufzeit geladene Module: Sieb, Entwurfskopf, Delta-Zustand, Textband, Speicher |
+| `config/` | unsere Schalter und Serverargumente |
+| `checks/`, `results/` | Vergleiche neu gegen alt, Rohzusammenfassungen |
+| [DETAILS.de.md](DETAILS.de.md), [AENDERUNGEN-GEGENUEBER-ORIGINAL.md](AENDERUNGEN-GEGENUEBER-ORIGINAL.md), [CHANGELOG.md](CHANGELOG.md) | jede Messung, jede Abweichung vom Original, was neu ist |
 
-### Hat nicht funktioniert
+Kommentare in den Kernen und die meisten Schalternamen sind deutsch; die Patchliste übersetzt die Schalter.
 
-| Versucht | Was herauskam | Art |
-|---|---|---|
-| Große Speicherseiten | Schritt 24,55 ms, Basis 24,67: kein Unterschied | gemessen, 2 Starts |
-| Leseschritte von 4.096 Tokens | 82.000 Tokens 27,0 statt 25,6 s | gemessen, 3 Starts |
-| Niedrigere Temperatur, `min_p`, `top_p` | Temperatur 1,0 allein: 176 von 180 richtig, 3 von unserem Wiederholungszähler markierte Antworten (ob sie von selbst aufhörten, haben wir nicht geprüft). Mit `min_p` 0,02: 168 und 15. `top_p` 0,95: 170 und 12. Temperatur 0,7: 163 und 24 | gemessen |
-| Früheren Denktext aus dem Gespräch weglassen | 10,6 % mehr Zeit, weil das Modell mehr schrieb; die Aufgaben waren zu leicht für ein Urteil über die Güte | gemessen, 6 Paare |
-| Beide Expertentabellen in einem Kern, beim Schreiben | bitgleich, aber 100 bis 180 % der heutigen Zeit | Kernprobe |
-| Nullen-Kernel, der auch die Rechnung leerer Gruppen überspringt | 4 bis 17 % **langsamer** bei 1 und 3 Zeilen | Kernprobe |
-| Eigener verschmolzener Delta-Kern | +1,2 % (−2,3 bis +4,9), nicht belegt; ersetzt durch den von 0x666c6f | gemessen, 14 Starts |
-| Gewichtstabellen zusammenfassen oder zerlegen | die Tabellen haben vollen Rang; wo es sich lohnen würde, fehlen 13 bis 36 % des Ergebnisses | gezählt |
-| Nullen-Kernel für die geteilten Experten | alle Zeilen teilen sich eine Tabelle, bei 24 Zeilen werden 95 % der Spalten gebraucht | gerechnet |
+## Lizenz
 
-### Rechnen unsere Kerne richtig?
+Aufgebaut auf Mistrals [vLLM-Fork](https://github.com/mistral/Mistral5-NemoChonk-Preview), dem Rezept E32 von tonyd2wild und den Kernen der Delta-Schicht von [0x666c6f](https://github.com/0x666c6f/Mistral5-NemoChonk-Preview), siehe [NOTICE](NOTICE).
 
-Der Server wiederholt sich nicht Bit für Bit, mit und ohne unsere Änderungen. Wir haben ihn deshalb Texte schreiben und zurücklesen lassen (Stand nach der dritten Runde) und je Token die Log-Wahrscheinlichkeit verglichen. Als Maßstab haben wir dieselben Texte auch zweimal gelesen.
+Code: Apache License 2.0 ([LICENSE](LICENSE)), Teile unter MIT ([LICENSES/](LICENSES)). **Gewichte sind nicht enthalten.** Für sie gilt Mistrals eigene [Lizenz](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md), auch für die im Speicher erzeugte 4-Bit-Fassung. Wer das Modell anderen anbieten will, liest sie vorher.
 
-| Texte | Schreiben gegen Lesen | Lesen gegen Lesen |
-|---|---|---|
-| 36 kurze, eine Anfrage (21.600 Stellen) | 0,052 | 0,052 |
-| 108 kurze, acht Anfragen (64.800) | 0,058 | 0,058 |
-| 2 lange, eine Anfrage (6.000) | 0,049 | 0,014 |
-| 12 lange, acht Anfragen (36.000) | 0,042 | 0,022 |
-| **Original**: 2 lange, eine Anfrage (6.000) | 0,046 | 0,044 |
-| **Original**: 12 lange, acht Anfragen (36.000) | 0,042 | 0,041 |
-
-(gemessen, mittlere Abweichung.) Bei kurzen Texten trägt das Schreiben nichts Sichtbares bei. Bei langen Texten unterscheiden sich Schreiben und Lesen stärker als zwei Lesungen. **Das Original zeigt denselben Abstand** (ein Start, 28. Dezember); sechs Läufe unserer Stände ergaben 0,026 bis 0,049 (eine Anfrage) und 0,036 bis 0,050 (acht). Bei uns liegen nur zwei Lesungen oft enger beieinander. Grenze: Einzelne Ausreißer waren bei acht Anfragen in unseren Ständen größer (bis 9,9 gegen 3,1). Nach einer großen Abweichung blieben 2 der 144 kurzen Anfragen weiter entfernt, von den 14 langen keine.
-
-Jede Abweichung vom Original im Einzelnen: [AENDERUNGEN-GEGENUEBER-ORIGINAL.md](AENDERUNGEN-GEGENUEBER-ORIGINAL.md); Rohzusammenfassungen: [results/](results/README.md).
-
-## Inhalt, Benutzung, Lizenz
-
-Stehen in der englischen Fassung: [Contents](README.md#contents), [Use](README.md#use), [Licence](README.md#licence). Das Wichtigste: Die Anleitung ist noch nicht als Ganzes aus diesem Repo durchgespielt. Code unter Apache 2.0, Teile unter MIT. Gewichte sind nicht enthalten, für sie gilt Mistrals eigene Lizenz.
+Inoffizielle Arbeit aus der Community, nicht mit Mistral AI, NVIDIA oder dem vLLM-Projekt verbunden.
