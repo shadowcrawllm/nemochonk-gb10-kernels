@@ -245,6 +245,10 @@ def zweite_tabelle(experten, cfg, gewicht, skala, inputs, outputs, topk_ids, exp
                 stufe_b3 = _wahl()[5]
                 if stufe_b3 and stufe_b3[2] > 1:   # Arbeitspuffer der Teilsummen, einmal fuer alle Schichten (sie rechnen nacheinander auf demselben Strom), ausserhalb jeder Graphaufnahme
                     _Z["teil_b3"] = torch.empty(stufe_b3[2] * stufe_b3[0] * topk_ids.shape[1] * N_, dtype=torch.float32, device=gewicht.device)
+        if grund is None and os.environ.get("GX_E2", "").strip():   # E2: Skalen in 2 Bit, ausserhalb jeder Graphaufnahme
+            import gx_experten_dicht
+
+            gx_experten_dicht.tabelle_zwei(gewicht, skala, topk_ids.shape[1])
         # Die Tabelle bleibt hier gehalten, damit ihre Adresse nicht fuer eine andere, nicht umsortierte Tabelle wiederverwendet wird.
         eintrag = _Z["tabellen"][schl] = (gewicht, grund)
         n = sum(1 for _, g in _Z["tabellen"].values() if g is None)
@@ -258,6 +262,11 @@ def zweite_tabelle(experten, cfg, gewicht, skala, inputs, outputs, topk_ids, exp
     import gx_nullsprung_dicht as nd
 
     E, P = gewicht.shape[0], topk_ids.shape[0]; grenze, voraus, stufen, ersatz, b1, b3, _ = _wahl()
+    if os.environ.get("GX_E2", "").strip():
+        import gx_experten_dicht
+
+        if gx_experten_dicht.zweite(gewicht, skala, inputs, outputs, topk_ids):
+            return True
     haupt = next(st[1:] for st in stufen if P <= st[0])
     x = inputs if inputs.is_contiguous() else inputs.contiguous()
     W = gewicht.view(E, K_, N_ // 64, 8); S = skala.view(torch.uint8).view(E, K_ // 32, N_ // 64, 8, 8)

@@ -3,6 +3,10 @@
 Newest first. One entry per new finding, including corrections and things that turned out not to work.
 Kinds of numbers: *measured*, *kernel test*, *calculated*, *provisional* (see README). How entries get here: [UPDATING.md](UPDATING.md).
 
+## 2026-12-29
+
+- **Round 7 in use:** Delta state with a lazy base image, both expert tables with 2-bit scales, text tape (patches 0014 to 0016). Measured together, two starts each: 1 user 89.9 → 92.9 tokens/s, 4 users 186.5 → 201.5, 8 users 268.7 → 282.9; 2 users not proven; 24,500 tokens cold 6.40 → 6.58 s, slower. Distance to stock 0.0386 → 0.0388. The acceptance rule was changed after the first measuring round, by the old one it would have failed. The first deployment was rolled back by its own check, the second passed.
+
 ## 2026-12-28
 
 - **Round 6 in use:** router and decay table in 16 bit on vLLM's small kernel (patch 0013): step 22.02 → 21.06 ms, four starts each. This also ends the FP32 weights of the router, which had only doubled the bytes.

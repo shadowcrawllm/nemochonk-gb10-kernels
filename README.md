@@ -16,7 +16,7 @@ What is new: [CHANGELOG.md](CHANGELOG.md). This repository is updated as we lear
 
 ## Results per lever
 
-State: 28 December 2026, 13:27 CET, after round 6. **Every number is one of four kinds:** *measured* in the whole model, *kernel test* (measured on one kernel, artificial or real
+State: 29 December 2026, 02:58 CET, after round 7. **Every number is one of four kinds:** *measured* in the whole model, *kernel test* (measured on one kernel, artificial or real
 weights, no whole model), *calculated*, or *provisional* (measured while other programs were running; a repeat on an idle machine is queued).
 Brackets give the range over server starts. **Gains overlap and must not be added.** "Step" is one decoding step with one user.
 Classes: *identical* = same bits, *rounding* = same formula, other order of sums, *approximation* = coarser calculation, *scheduling* = other
@@ -30,6 +30,7 @@ timing only, *drafts* = changes only proposals that the full model checks.
 | Zero-skipping expert kernel (0006) | 74 to 91 % of the inputs to the second expert table are exactly zero (counted in six layers); their columns are not read | 1 user +11.5 % (second series: +5.8 %), 8 users +21.2 % | measured, 2 starts each | identical to Humming's reproducible mode |
 | **Zero-skip without the matrix unit, split (`GX_NULLSPRUNG_B3`)** | when writing with up to 24 rows, 8 small groups per row collect the non-zero inputs and sum only over them | step 22.06 → 21.28 ms (21.15–21.42), 1 user 79.0 → 81.8 tokens/s, 8 users 249.4 → 263.2 (262.6–263.7); reading unchanged | measured, 2 starts each | rounding; no value differed on the real tables at 1 to 16 rows |
 | **Router in 16 bit with a small kernel (0013)** | see "Router" below; the decay table of the Delta layers uses it too | step 22.02 (21.99–22.04) → 21.06 ms (20.99–21.15), 1 user 80.2 → 83.2 tokens/s, 8 users 248.8 → 251.9, 82,000 tokens cold 22.19 → 21.61 s | measured, 4 starts each | rounding |
+| **Round 7: three parts for writing (0014 to 0016)** | see "Round 7" below | step, 8 users 47.3 → 44.6 ms, 1 user no proven change; 1 user 89.9 (89.2–90.5) → 92.9 tokens/s (92.2–93.5), 4 users 186.5 → 201.5, 8 users 268.7 (266.8–270.6) → 282.9 (282.4–283.3); **24,500 tokens cold 6.40 → 6.58 s, slower** | measured together, 2 starts each | rounding |
 | **Search kernel with 4 heads (0008)** | see "Search head" below | 410,000 tokens cold: 166.4–169.9 → 132.8–135.4 s | measured, 3 runs each | identical values |
 | Search padded to 16 instead of 32 heads (0007) | first step towards 0008 | 410,000 tokens cold −5.3 %, 16,400 new tokens −10.5 %; 98,000 tokens no difference | measured, 2 starts each | same formula |
 | Experts on a side stream (0009) | experts run beside attention instead of after it | step 24.56 → 22.39 ms, 1 user +11 %, 8 users equal | measured, 2 starts each | scheduling |
@@ -60,6 +61,23 @@ Four states in one series on 28 December, three starts each in alternating order
 - Against stock without drafts: 4.3 times as fast for one user. Against the recipe alone: +57 % for one user and for eight.
 - Tokens per second depend on the text, because drafts are accepted more or less often. Compare only within one series.
 - The recipe's author reports 29.3 tokens/s for stock and 71.5 for E32, on a different set of prompts.
+
+### Round 7
+
+Three parts, measured only together. We cannot say how much each one contributes in the whole model.
+
+| Part | What it does | Evidence |
+|---|---|---|
+| Delta state with a lazy base image (`gx_delta.py`, needs 0014) | instead of writing a full state after every token (786 KB per layer) it keeps an older one and logs what is needed to replay the last tokens (37 KB) | replayed states against the usual ones: 69,485,568 tiles compared, 0 wrong numbers (measured in the running model) |
+| Both expert tables with 2-bit scales (0015, `gx_experten_dicht.py`) | fewer bytes per expert, no information lost. First table and activation in one kernel, from 5 rows on; second table up to 32 rows | kernel test: second table at 3 / 16 rows 43.5 → 37.9 µs / 210.5 → 181.4 µs, first table at 6 / 16 rows 283 → 269 µs / 643 → 623 µs. No bit differs from Humming's reproducible mode (first) and from our split kernel (second) |
+| Text tape (0016, `gx_textband.py`) | each text section is tokenized once, the model's own tokens come back unchanged, the prefix cache hashes raw bytes | same tokens in the test. Acts before the first token; the gain at 300,000 tokens (0.07 to 0.27 s) is only calculated |
+
+- Two users: step 27.4 → 26.3 ms, tokens/s +1.8 % with overlapping ranges, so not proven. Four users: step 38.0 → 36.5 ms.
+- One user: our two evaluations of the same runs give 20.4 → 20.3 ms and 20.2 → 20.3 ms per step, so no gain is proven where the kernel tests promised 0.41 ms. The +3.3 % tokens/s comes mostly from drafts being accepted more often in these texts, which these parts should not change. Count on less.
+- **Quality:** distance to stock on texts written by each state 0.0386 (95 % interval 0.0342–0.0435) → 0.0388 (0.0346–0.0431), own arithmetic tasks 117 → 118 of 120, endless loops 1 → 2, tool calls 96 of 96 on both sides. Both states exceed the budget of 0.028 we set ourselves.
+- **The acceptance rule was changed** after the first of the two measuring rounds. The old rule also counted tokens per step, which depends on the text, and would have failed this round (8 users, 1.59 → 1.58). The new one looks at the time per step. Both verdicts are in `results/round7-speed.txt`.
+- **The first deployment was rolled back** by its own check: 21.05 ms per step and 266 tokens/s with 8 users, while a CPU job ran next to it. Without that job the second attempt passed (one start): 20.10 ms and 278 tokens/s. That the job was the cause is likely, not proven.
+- Extra memory: about 1.2 GB (0.33 measured for the log, 0.87 calculated for the scales).
 
 ### Search head
 
@@ -170,6 +188,7 @@ raw summaries: [results/](results/README.md).
 | `patches/pending/` | for patches that are measured but not yet in daily use; empty at the moment |
 | `kernels/zero_skip/` | expert kernel that skips zero inputs (0006), with the split version for writing (`gx_nullsprung_b3.py`) |
 | `kernels/search_head/` | search kernel with 4 heads (0008) |
+| `kernels/parts/` | round 7: extra memory (0014), Delta state, text tape (0016); the expert kernels of 0015 are in `kernels/zero_skip/` |
 | `config/` | the switches and server flags we run |
 | `checks/` | comparisons of new against old computation, to run inside the container (`search_scoring.py` expects `kernels/search_head` at `/s`; `write_vs_read.py` talks to a running server on port 8002) |
 | `CHANGELOG.md`, `UPDATING.md` | what is new, and the rule by which results get here |
@@ -188,7 +207,8 @@ Tested with the container image `vllm/vllm-omni:nightly-f6e0087788a977e906200deb
    `kernels` → `/kernels`, `config` → `/config`, your token list → `/draft-ids.json`.
 
 What has been checked: the patches apply cleanly to the fork, and the patched tree has the same code as the tree we run, apart from a
-diagnostic log, the ineffective router switch and translated texts. **The steps above have not been run from this repository as a whole.**
+diagnostic log, the ineffective router switch, translated texts and, since round 7, the folder the new modules are loaded from
+(`GX_TEILE_PFAD`; that variable has not been run). **The steps above have not been run from this repository as a whole.**
 
 **Do not carry this over to other versions.** The kernels read Humming's internal weight layout. From CUDA 13.2 on, Humming stores both expert
 tables differently, and these kernels must then stay off until they have been checked again.

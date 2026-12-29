@@ -1,0 +1,27 @@
+Starts: heute 2, Stapel 2 (D E T)
+   1 Chats ms je Schritt      heute 20.39 / 20.43   Stapel 20.29 / 20.23   -0.7 % besser
+   1 Chats Tokens/s           heute 89.24 / 90.53   Stapel 93.46 / 92.25   +3.3 % besser
+   1 Chats Tokens je Schritt  heute 1.82 / 1.85   Stapel 1.90 / 1.87   +2.5 % besser
+   2 Chats ms je Schritt      heute 27.51 / 27.29   Stapel 26.31 / 26.27   -4.1 % besser
+   2 Chats Tokens/s           heute 152.00 / 144.59   Stapel 151.14 / 150.78   +1.8 % (Bereiche ueberlappen)
+   2 Chats Tokens je Schritt  heute 2.09 / 1.97   Stapel 1.99 / 1.98   -2.3 % (Bereiche ueberlappen)
+   4 Chats ms je Schritt      heute 37.87 / 38.07   Stapel 36.53 / 36.40   -4.0 % besser
+   4 Chats Tokens/s           heute 188.34 / 184.62   Stapel 199.57 / 203.45   +8.1 % besser
+   4 Chats Tokens je Schritt  heute 1.78 / 1.76   Stapel 1.82 / 1.85   +3.8 % besser
+   8 Chats ms je Schritt      heute 46.93 / 47.69   Stapel 44.64 / 44.49   -5.8 % besser
+   8 Chats Tokens/s           heute 270.58 / 266.81   Stapel 282.44 / 283.33   +5.3 % besser
+   8 Chats Tokens je Schritt  heute 1.59 / 1.59   Stapel 1.58 / 1.58   -0.8 % schlechter
+   24.500 Tokens kalt, s        heute 6.39 / 6.41   Stapel 6.61 / 6.54
+   82.000 Tokens kalt, s        heute 21.53 / 21.57   Stapel 21.57 / 21.69
+   1 Chats Zeit bis fertig, s  heute 7.94 / 7.82   Stapel 7.58 / 7.67   -3.2 % besser  [gerechnet]
+   2 Chats Zeit bis fertig, s  heute 9.30 / 9.77   Stapel 9.35 / 9.37   -1.9 % (Bereiche ueberlappen)  [gerechnet]
+   4 Chats Zeit bis fertig, s  heute 14.96 / 15.26   Stapel 14.12 / 13.85   -7.4 % besser  [gerechnet]
+   8 Chats Zeit bis fertig, s  heute 20.79 / 21.08   Stapel 19.91 / 19.85   -5.0 % besser  [gerechnet]
+   1 Chats: gewonnen 0.15 ms (Spannweite 0.06), Summe der Einzelerwartungen 0.41 ms -> WENIGER als erwartet
+   8 Chats: gewonnen 2.75 ms (Spannweite 0.77), Summe der Einzelerwartungen 2.57 ms -> wie erwartet oder mehr
+URTEIL TEMPO alte Regel: SCHLECHTER bei [(8, 'je')]
+URTEIL TEMPO neue Regel: BESTANDEN
+
+Nachpruefung nach dem Einspielen, 29.12.2026, je ein Start
+1. Anlauf, CPU-Auftrag daneben, zurueckgenommen: nach dem Einspielen: Schritt 21.05 ms (Messung: heute 20.19, Stapel 20.02), 8 Nutzer 266.5 Tokens/s -> SCHLECHT
+2. Anlauf, allein: nach dem Einspielen: Schritt 20.10 ms (Messung: heute 20.19, Stapel 20.02), 8 Nutzer 278.4 Tokens/s -> gut

@@ -139,6 +139,15 @@ Wiederholt bei stillem Rechner, je drei Starts (dritte → vierte Runde): 1 Nutz
 Patch 0013: Der Router behält seine 16-Bit-Gewichte und rechnet bis 4 Zeilen mit dem kleinen Kern von vLLM, der in FP32 summiert; die Abkling-Tabelle der Delta-Schichten bis 6 Zeilen ebenso. Klasse: Rundung. Die Angaben zum Router in Abschnitt 1 und 2 beschreiben den Stand davor (Gewichte in FP32 gehalten).
 Je vier Starts, stiller Rechner: Schritt 22,02 → 21,06 ms, 1 Nutzer +3,8 %, 8 Nutzer +1,3 %, Lesen von 24.500 und 82.000 Tokens −3 %. Güte: 960 Rechenaufgaben je Seite, 944 und 942 richtig. Nach dem Einspielen, zusammen mit der fünften Runde (ein Start): Schritt 20,14 ms, 8 Nutzer 267,1 Tokens/s.
 
+## 6c. Siebte Runde, im Einsatz seit 29. Dezember, 02:58 Uhr
+
+Patches 0014 bis 0016 mit `kernels/parts/` und `kernels/zero_skip/gx_experten_dicht.py`. Kein Gewicht wird weiter gerundet.
+
+- **Delta-Zustand:** weiter FP32. Ein voller Zustand wird nur alle paar Tokens geschrieben (`GX_DELTA_FAUL=4`), dazwischen werden die letzten Tokens mit denselben Befehlen nachgespielt. 69.485.568 Kacheln im laufenden Modell verglichen, keine falsche Zahl. Nahe an Blockgrenzen wird jeder Zustand wie bisher geschrieben, weil der Präfix-Cache ihn dort liest. Klasse: bitgleich.
+- **Expertentabellen:** Die Skalen sind auf 2 Bit gepackt, mit Ausweichweg für die wenigen, die nicht passen; jede Tabelle wird beim Laden ausgepackt und verglichen. Die erste Tabelle (5 bis 32 Zeilen) gleicht Bit für Bit Hummings wiederholbarem Modus, der selbst in den letzten Bits von Hummings Vorgabe abweicht. Klasse: Rundung.
+- **Textband:** Schon gesehener Text behält seine Tokens. Mit `GX_TEXTBAND_EIGEN=1` kommt die eigene Antwort des Modells mit genau den Tokens zurück, die es geschrieben hat; selten sind das andere, als der Zerleger für denselben Text wählen würde. Die Hashkette des Präfix-Cache nutzt andere Hashes, weiter SHA-256. Klasse: gleicher Text, selten andere Tokens.
+- **Ganzes Modell**, je zwei Starts: 1 Nutzer +3,3 %, 4 Nutzer +8,1 %, 8 Nutzer +5,3 % Tokens/s; 24.500 Tokens kalt 2,7 % langsamer. Güte, die geänderte Abnahmeregel und das zurückgenommene erste Einspielen: README, „Runde 7“.
+
 ## 7. Versucht und nicht genutzt
 
 - **Router ohne Auffüllen auf 512 Zeilen:** Unser Schalter war wirkungslos. Der Codeweg läuft nur mit mehreren GPUs. Der zuerst gesehene Unterschied war Streuung.

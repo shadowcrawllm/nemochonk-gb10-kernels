@@ -1,0 +1,125 @@
+diff --git a/vllm/model_executor/layers/fused_moe/experts/fused_humming_moe.py b/vllm/model_executor/layers/fused_moe/experts/fused_humming_moe.py
+index 3b6c158..a2e3771 100644
+--- a/vllm/model_executor/layers/fused_moe/experts/fused_humming_moe.py
++++ b/vllm/model_executor/layers/fused_moe/experts/fused_humming_moe.py
+@@ -998,58 +998,77 @@ class HummingIndexedExperts(HummingExpertsBase):
+             expert_tokens_meta=expert_tokens_meta,
+         )
+ 
+-        inputs, input_scale, input_scale_2 = self.process_input(
+-            "w13",
+-            inputs=hidden_states,
+-            input_scale=a1q_scale,
+-            quanted_input=buffers.get("quanted_gate_up_input", None),
+-        )
+-
+-        self.humming_forward(
+-            "w13",
+-            inputs=inputs,
+-            weight=w1,
+-            input_scale=input_scale,
+-            input_scale_2=input_scale_2,
+-            outputs=buffers["gate_up_output"],
+-            **moe_kwargs1,
+-        )
+-
++        # GX_E1="from,to[,V,NW]": first expert table and activation in one kernel with 2-bit scales; otherwise the usual path.
+         import os
+ 
+         w2_cfg = self.humming_configs["w2"]
+-        if (
+-            activation == MoEActivation.CLAMPED_RELU2_NO_MUL
+-            and not w2_cfg.input_quant_mode.should_quantize
+-            and scatter_idx is None
+-            and getattr(self.quant_config, "w2_hadamard_block_size", None) in (None, 1)
+-            and self.activation_config is not None
+-            and self.activation_config.activation_clamped_relu2_limit is not None
+-            and buffers["gate_up_output"].dtype == torch.bfloat16
+-            and buffers["quanted_down_input"].dtype == torch.bfloat16
+-            and os.environ.get("VLLM_ML5_FAST_MOE_ACT", "1").lower() in ("1", "true")
+-        ):
+-            from vllm.models.mistral.mistral_large5.nvidia.mlp import (
+-                _clamped_relu2_bf16_exact_into,
+-            )
++        gx_erste = False
++        if os.environ.get("GX_E1") and os.environ.get("GX_NULLSPRUNG") == "1":
++            import sys
+ 
+-            inputs = buffers["quanted_down_input"]
+-            _clamped_relu2_bf16_exact_into(
+-                buffers["gate_up_output"],
+-                inputs,
+-                float(self.activation_config.activation_clamped_relu2_limit),
++            for gx_pfad in os.environ.get("GX_NULLSPRUNG_PFAD", "/gx:/gxns").split(":"):
++                if gx_pfad not in sys.path:
++                    sys.path.append(gx_pfad)
++            import gx_experten_dicht
++
++            gx_erste = gx_experten_dicht.erste_tabelle(
++                self, w1, hidden_states, buffers["quanted_down_input"], topk_ids, activation, expert_map, expert_tokens_meta, scatter_idx, a1q_scale, moe_kwargs1
+             )
+-            input_scale = None
+-            input_scale_2 = None
++        if gx_erste:
++            inputs, input_scale, input_scale_2 = buffers["quanted_down_input"], None, None
+         else:
+             inputs, input_scale, input_scale_2 = self.process_input(
+-                "w2",
+-                inputs=buffers["gate_up_output"],
+-                quanted_input=buffers["quanted_down_input"],
+-                activation=activation,
+-                scatter_idx=scatter_idx,
++                "w13",
++                inputs=hidden_states,
++                input_scale=a1q_scale,
++                quanted_input=buffers.get("quanted_gate_up_input", None),
+             )
+ 
++            self.humming_forward(
++                "w13",
++                inputs=inputs,
++                weight=w1,
++                input_scale=input_scale,
++                input_scale_2=input_scale_2,
++                outputs=buffers["gate_up_output"],
++                **moe_kwargs1,
++            )
++
++            import os
++
++            w2_cfg = self.humming_configs["w2"]
++            if (
++                activation == MoEActivation.CLAMPED_RELU2_NO_MUL
++                and not w2_cfg.input_quant_mode.should_quantize
++                and scatter_idx is None
++                and getattr(self.quant_config, "w2_hadamard_block_size", None) in (None, 1)
++                and self.activation_config is not None
++                and self.activation_config.activation_clamped_relu2_limit is not None
++                and buffers["gate_up_output"].dtype == torch.bfloat16
++                and buffers["quanted_down_input"].dtype == torch.bfloat16
++                and os.environ.get("VLLM_ML5_FAST_MOE_ACT", "1").lower() in ("1", "true")
++            ):
++                from vllm.models.mistral.mistral_large5.nvidia.mlp import (
++                    _clamped_relu2_bf16_exact_into,
++                )
++
++                inputs = buffers["quanted_down_input"]
++                _clamped_relu2_bf16_exact_into(
++                    buffers["gate_up_output"],
++                    inputs,
++                    float(self.activation_config.activation_clamped_relu2_limit),
++                )
++                input_scale = None
++                input_scale_2 = None
++            else:
++                inputs, input_scale, input_scale_2 = self.process_input(
++                    "w2",
++                    inputs=buffers["gate_up_output"],
++                    quanted_input=buffers["quanted_down_input"],
++                    activation=activation,
++                    scatter_idx=scatter_idx,
++                )
++
+         gx_gerechnet = False
+         if os.environ.get("GX_NULLSPRUNG") == "1":
+             # GX: second expert table re-sorted in place, computed by the zero-skipping kernel. The modules live

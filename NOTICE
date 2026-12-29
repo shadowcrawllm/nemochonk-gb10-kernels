@@ -29,6 +29,11 @@ patches/0004-parser-cache.diff
 patches/0011-mtp-shortcut-norm.diff, patches/0012-grammar-no-messages.diff
   Own code after vLLM pull requests 75718 and 75904.
 
+kernels/parts/gx_delta.py
+  The computation per token is derived from vllm/models/mistral/mistral_large5/nvidia/gdp_decode_triton.py, Apache License,
+  Version 2.0, Copyright contributors to the vLLM project; modified. The principle of replaying instead of storing every state is
+  the one the fork uses for Mamba2 ("ReplaySSM").
+
 kernels/search_head/bewertung.cu
   Own kernel, written with DeepGEMM's sm120_fp8_mqa_logits as the model; it reproduces that kernel's order of
   computation. DeepGEMM: MIT License, Copyright (c) 2025 DeepSeek (LICENSES/MIT-DeepGEMM.txt).

@@ -1,6 +1,6 @@
 # What we changed in the model and the server, and why
 
-State: 28 December 2026. "Stock" means Mistral's checkpoint NemoChonk-Nano-95B-A7B-Preview in Mistral's vLLM fork (commit `16916ca`).
+State: 29 December 2026. "Stock" means Mistral's checkpoint NemoChonk-Nano-95B-A7B-Preview in Mistral's vLLM fork (commit `16916ca`).
 The weight files on disk are Mistral's originals (SHA-256 of all four shards checked). Everything below happens while loading or while computing.
 
 **In one sentence:** we run a 4-bit/8-bit version of the model, not the original precision. That is the one large deviation, it costs
@@ -139,6 +139,15 @@ Repeated on an idle machine, three starts each (round 3 → round 4): 1 user 69.
 
 Patch 0013: the router keeps its 16-bit weights and runs up to 4 rows on vLLM's small kernel, which sums in FP32; the decay table of the Delta layers does the same up to 6 rows. Class: rounding.
 Four starts each, idle machine: step 22.02 → 21.06 ms, 1 user +3.8 %, 8 users +1.3 %, reading 24,500 and 82,000 tokens −3 %. After deployment, together with round 5 (one start): step 20.14 ms, 8 users 267.1 tokens/s.
+
+## 6c. Round 7, in use since 29 December, 02:58 CET
+
+Patches 0014 to 0016 with `kernels/parts/` and `kernels/zero_skip/gx_experten_dicht.py`. No weight is rounded any further.
+
+- **Delta state:** still FP32. A full state is written only every few tokens (`GX_DELTA_FAUL=4`); in between, the last tokens are replayed with the same instructions. 69,485,568 tiles compared in the running model, no wrong number. Near block boundaries every state is written as before, because the prefix cache reads it there. Class: identical.
+- **Expert tables:** the scales are packed into 2 bit, with a fallback for the few that do not fit; every table is unpacked and compared while loading. The first table (5 to 32 rows) equals Humming's reproducible mode bit for bit, which itself differs from Humming's default mode in the last bits. Class: rounding.
+- **Text tape:** text already seen keeps its tokens. With `GX_TEXTBAND_EIGEN=1` the model's own answer comes back with exactly the tokens it wrote; in rare cases these differ from what the tokenizer would choose for the same text. The hash chain of the prefix cache uses other hashes, still SHA-256. Class: same text, rarely other tokens.
+- **Whole model**, two starts each: 1 user +3.3 %, 4 users +8.1 %, 8 users +5.3 % tokens/s; 24,500 tokens cold 2.7 % slower. Quality, the changed acceptance rule and the rolled-back first deployment: README, "Round 7".
 
 ## 7. Tried and not used
 

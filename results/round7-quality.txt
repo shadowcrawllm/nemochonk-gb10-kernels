@@ -1,0 +1,42 @@
+Starts: {'original': 0, 'heute': 2, 'neu': 2}
+
+| Groesse | heute | neu | neu gegen heute |
+|---|---|---|---|
+| 1 Chats, Tokens/s | 89.9 (89.2 bis 90.5) | 92.9 (92.2 bis 93.5) | +3.3 % |
+| 2 Chats, Tokens/s | 148.3 (144.6 bis 152.0) | 151.0 (150.8 bis 151.1) | +1.8 % (Bereiche ueberlappen) |
+| 4 Chats, Tokens/s | 186.5 (184.6 bis 188.3) | 201.5 (199.6 bis 203.4) | +8.1 % |
+| 8 Chats, Tokens/s | 268.7 (266.8 bis 270.6) | 282.9 (282.4 bis 283.3) | +5.3 % |
+| 1 Chats, ms je Schritt | 20.16 (19.92 bis 20.40) | 20.25 (20.23 bis 20.28) | +0.4 % (Bereiche ueberlappen) |
+| 1 Chats, Tokens je Schritt | 1.83 (1.82 bis 1.85) | 1.88 (1.87 bis 1.90) | +2.5 % |
+| 8 Chats, ms je Schritt | 47.11 (46.80 bis 47.42) | 44.31 (44.23 bis 44.38) | -5.9 % |
+| 8 Chats, Tokens je Schritt | 1.59 (1.59 bis 1.59) | 1.58 (1.58 bis 1.58) | -0.8 % |
+| 24.500 Tokens kalt, s | 6.40 (6.39 bis 6.41) | 6.58 (6.54 bis 6.61) | +2.7 % |
+| 82.000 Tokens kalt, s | 21.55 (21.53 bis 21.57) | 21.63 (21.57 bis 21.69) | +0.4 % (Bereiche ueberlappen) |
+| erstes Token, kurzer Text, s | 0.091 (0.091 bis 0.091) | 0.086 (0.085 bis 0.087) | -5.5 % |
+
+## Guete der Schreibkerne: Abstand zum Original (KL je Token, Text vom Arm geschrieben, vom Original nachgelesen)
+  heute     acht  0.0413 (95 %: 0.0360 bis 0.0469), 54824 Tokens in 48 Texten, Stellen mit Abstand ueber 3: 17
+  heute     eins  0.0317 (95 %: 0.0239 bis 0.0418), 11758 Tokens in 10 Texten, Stellen mit Abstand ueber 3: 1
+  heute     lang  0.0300 (95 %: 0.0141 bis 0.0462), 7131 Tokens in 8 Texten, Stellen mit Abstand ueber 3: 2
+  heute     alle  0.0386 (95 %: 0.0342 bis 0.0435), 73713 Tokens in 66 Texten, Stellen mit Abstand ueber 3: 20
+  heute     ohne  Original findet die Tokens mit 0.698 nats, mit Logprobs geschrieben 0.680 (Unterschied nur auffaellig, wenn er groesser ist als beim Arm original)
+  neu       acht  0.0397 (95 %: 0.0354 bis 0.0441), 54289 Tokens in 48 Texten, Stellen mit Abstand ueber 3: 21
+  neu       eins  0.0371 (95 %: 0.0261 bis 0.0489), 11399 Tokens in 10 Texten, Stellen mit Abstand ueber 3: 0
+  neu       lang  0.0349 (95 %: 0.0249 bis 0.0457), 7141 Tokens in 8 Texten, Stellen mit Abstand ueber 3: 0
+  neu       alle  0.0388 (95 %: 0.0346 bis 0.0431), 72829 Tokens in 66 Texten, Stellen mit Abstand ueber 3: 21
+  neu       ohne  Original findet die Tokens mit 0.676 nats, mit Logprobs geschrieben 0.695 (Unterschied nur auffaellig, wenn er groesser ist als beim Arm original)
+
+
+## Aufgaben
+  heute     Zahlenaufgaben 117 von 120 richtig, Schleifen 1, Fehler 0, Tokens je Aufgabe 1157
+  heute     Werkzeugaufrufe 96 von 96 richtig; sonst {}
+  neu       Zahlenaufgaben 118 von 120 richtig, Schleifen 2, Fehler 0, Tokens je Aufgabe 1124
+  neu       Werkzeugaufrufe 96 von 96 richtig; sonst {}
+
+## Urteil fuer neu
+  Guetekonto 0,028: UEBERZOGEN (hoechster Wert 0.0431, obere Grenze beim Schreiben 0.0431, Lesen –)
+  Aufgaben: in Ordnung
+  Tempo (plus = besser): 1 Chats, Tokens/s +3.3 %; 2 Chats, Tokens/s +1.8 % (unsicher); 4 Chats, Tokens/s +8.1 %; 8 Chats, Tokens/s +5.3 %; 24.500 Tokens kalt, s -2.7 %; 82.000 Tokens kalt, s -0.4 % (unsicher); erstes Token, kurzer Text, s +5.5 %
+ 
+   Abstand zum Original: heute 0.0386, Stapel 0.0388 -> nicht weiter weg als heute
+URTEIL GUETE: BESTANDEN

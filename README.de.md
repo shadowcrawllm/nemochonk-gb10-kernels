@@ -12,7 +12,7 @@ Was neu ist: [CHANGELOG.md](CHANGELOG.md). Das Repo wird laufend gepflegt, je Er
 
 ## Ergebnisse je Hebel
 
-Stand: 28. Dezember 2026, 13:27 Uhr, nach der sechsten Runde. **Jede Zahl gehört zu einer von vier Arten:** *gemessen* am ganzen Modell, *Kernprobe* (an einem einzelnen Kern gemessen, mit künstlichen oder echten Gewichten, ohne ganzes Modell), *gerechnet* oder *vorläufig* (gemessen, während andere Programme liefen; die Wiederholung bei stillem Rechner ist eingereiht).
+Stand: 29. Dezember 2026, 02:58 Uhr, nach der siebten Runde. **Jede Zahl gehört zu einer von vier Arten:** *gemessen* am ganzen Modell, *Kernprobe* (an einem einzelnen Kern gemessen, mit künstlichen oder echten Gewichten, ohne ganzes Modell), *gerechnet* oder *vorläufig* (gemessen, während andere Programme liefen; die Wiederholung bei stillem Rechner ist eingereiht).
 Klammern zeigen die Spanne über die Serverstarts. **Gewinne überlappen sich und dürfen nicht addiert werden.** „Schritt“ ist ein Schreibschritt bei einem Nutzer.
 Klassen: *bitgleich* = gleiche Bits, *Rundung* = gleiche Formel, andere Reihenfolge der Summen, *Näherung* = gröbere Rechnung, *Ablauf* = nur anderer Zeitpunkt, *Entwürfe* = ändert nur Vorschläge, die das volle Modell prüft.
 
@@ -24,6 +24,7 @@ Klassen: *bitgleich* = gleiche Bits, *Rundung* = gleiche Formel, andere Reihenfo
 | Nullen-Kernel (0006) | 74 bis 91 % der Eingänge der zweiten Expertentabelle sind genau null (in sechs Schichten gezählt); ihre Spalten werden nicht gelesen | 1 Nutzer +11,5 % (zweite Reihe: +5,8 %), 8 Nutzer +21,2 % | gemessen, je 2 Starts | bitgleich mit Hummings wiederholbarem Modus |
 | **Nullen-Kernel ohne Matrixrechenwerk, geteilt (`GX_NULLSPRUNG_B3`)** | beim Schreiben mit bis zu 24 Zeilen sammeln 8 kleine Gruppen je Zeile die Eingänge ungleich null und summieren nur über sie | Schritt 22,06 → 21,28 ms (21,15–21,42), 1 Nutzer 79,0 → 81,8 Tokens/s, 8 Nutzer 249,4 → 263,2 (262,6–263,7); Lesen unverändert | gemessen, je 2 Starts | Rundung; auf den echten Tabellen bei 1 bis 16 Zeilen kein Wert anders |
 | **Router in 16 Bit mit kleinem Kern (0013)** | siehe „Router“ unten; die Abkling-Tabelle der Delta-Schichten nutzt ihn auch | Schritt 22,02 (21,99–22,04) → 21,06 ms (20,99–21,15), 1 Nutzer 80,2 → 83,2 Tokens/s, 8 Nutzer 248,8 → 251,9, 82.000 Tokens kalt 22,19 → 21,61 s | gemessen, je 4 Starts | Rundung |
+| **Runde 7: drei Teile fürs Schreiben (0014 bis 0016)** | siehe „Runde 7“ unten | Schritt, 8 Nutzer 47,3 → 44,6 ms, 1 Nutzer keine belegte Änderung; 1 Nutzer 89,9 (89,2–90,5) → 92,9 Tokens/s (92,2–93,5), 4 Nutzer 186,5 → 201,5, 8 Nutzer 268,7 (266,8–270,6) → 282,9 (282,4–283,3); **24.500 Tokens kalt 6,40 → 6,58 s, langsamer** | zusammen gemessen, je 2 Starts | Rundung |
 | **Suchkern mit 4 Köpfen (0008)** | siehe „Lesekopf“ unten | 410.000 Tokens kalt: 166,4–169,9 → 132,8–135,4 s | gemessen, je 3 Läufe | gleiche Werte |
 | Suche auf 16 statt 32 Köpfe aufgefüllt (0007) | erster Schritt zu 0008 | 410.000 Tokens kalt −5,3 %, 16.400 neue Tokens −10,5 %; 98.000 Tokens kein Unterschied | gemessen, je 2 Starts | gleiche Formel |
 | Experten im zweiten Strom (0009) | Experten laufen neben statt nach der Attention | Schritt 24,56 → 22,39 ms, 1 Nutzer +11 %, 8 Nutzer gleich | gemessen, je 2 Starts | Ablauf |
@@ -54,6 +55,23 @@ Vier Stände in einer Reihe am 28. Dezember, je drei Starts im Wechsel, stiller 
 - Gegen das Original ohne Entwürfe: bei einem Nutzer 4,3-mal so schnell. Gegen das Rezept allein: +57 % bei einem Nutzer und bei acht.
 - Tokens je Sekunde hängen vom Text ab, weil Entwürfe mehr oder weniger oft angenommen werden. Vergleiche gelten nur innerhalb einer Reihe.
 - Der Autor des Rezepts nennt 29,3 Tokens/s für das Original und 71,5 für E32, mit anderen Testfragen.
+
+### Runde 7
+
+Drei Teile, nur zusammen gemessen. Wie viel jeder einzelne im ganzen Modell beiträgt, können wir nicht sagen.
+
+| Teil | Was es tut | Beleg |
+|---|---|---|
+| Delta-Zustand mit faulem Grundbild (`gx_delta.py`, braucht 0014) | statt nach jedem Token einen vollen Zustand zu schreiben (786 KB je Schicht), bleibt ein älterer liegen, dazu eine Mitschrift zum Nachspielen der letzten Tokens (37 KB) | nachgespielte gegen übliche Zustände: 69.485.568 Kacheln verglichen, 0 falsche Zahlen (gemessen im laufenden Modell) |
+| Beide Expertentabellen mit Skalen in 2 Bit (0015, `gx_experten_dicht.py`) | weniger Bytes je Experte, ohne Verlust an Information. Erste Tabelle samt Aktivierung in einem Kern, ab 5 Zeilen; zweite Tabelle bis 32 Zeilen | Kernprobe: zweite Tabelle bei 3 / 16 Zeilen 43,5 → 37,9 µs / 210,5 → 181,4 µs, erste Tabelle bei 6 / 16 Zeilen 283 → 269 µs / 643 → 623 µs. Kein Bit anders als Hummings wiederholbarer Modus (erste) und als unser geteilter Kern (zweite) |
+| Textband (0016, `gx_textband.py`) | jeder Textabschnitt wird nur einmal in Tokens zerlegt, die eigenen Tokens des Modells kommen unverändert zurück, der Präfix-Cache hasht Rohbytes | gleiche Tokens im Test. Wirkt vor dem ersten Token; der Gewinn bei 300.000 Tokens (0,07 bis 0,27 s) ist nur gerechnet |
+
+- Zwei Nutzer: Schritt 27,4 → 26,3 ms, Tokens/s +1,8 % bei überlappenden Bereichen, also nicht belegt. Vier Nutzer: Schritt 38,0 → 36,5 ms.
+- Ein Nutzer: Unsere zwei Auswertungen derselben Läufe ergeben 20,4 → 20,3 ms und 20,2 → 20,3 ms je Schritt, ein Gewinn ist also nicht belegt; die Kernproben versprachen 0,41 ms. Die +3,3 % Tokens/s kommen vor allem daher, dass in diesen Texten mehr Entwürfe angenommen wurden, was diese Teile nicht ändern sollten. Man rechne mit weniger.
+- **Güte:** Abstand zum Original auf selbst geschriebenen Texten 0,0386 (95-%-Bereich 0,0342–0,0435) → 0,0388 (0,0346–0,0431), eigene Rechenaufgaben 117 → 118 von 120, Endlosschleifen 1 → 2, Werkzeugaufrufe 96 von 96 auf beiden Seiten. Beide Stände überschreiten unsere selbst gesetzte Grenze von 0,028.
+- **Die Abnahmeregel wurde geändert**, nach der ersten der zwei Messrunden. Die alte zählte auch Tokens je Schritt, die vom Text abhängen, und hätte diese Runde durchfallen lassen (8 Nutzer, 1,59 → 1,58). Die neue sieht auf die Zeit je Schritt. Beide Urteile stehen in `results/round7-speed.txt`.
+- **Das erste Einspielen nahm sich selbst zurück:** 21,05 ms je Schritt und 266 Tokens/s bei 8 Nutzern, während ein CPU-Auftrag danebenlief. Ohne ihn bestand der zweite Anlauf (ein Start): 20,10 ms und 278 Tokens/s. Dass der Auftrag die Ursache war, ist wahrscheinlich, nicht bewiesen.
+- Zusätzlicher Speicher: rund 1,2 GB (0,33 gemessen für die Mitschrift, 0,87 gerechnet für die Skalen).
 
 ### Lesekopf
 

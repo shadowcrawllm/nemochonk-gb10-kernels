@@ -1,0 +1,31 @@
+diff --git a/vllm/v1/worker/gpu_worker.py b/vllm/v1/worker/gpu_worker.py
+index c7a25e0..913f534 100644
+--- a/vllm/v1/worker/gpu_worker.py
++++ b/vllm/v1/worker/gpu_worker.py
+@@ -645,6 +645,17 @@ class Worker(WorkerBase):
+             ):
+                 yield
+ 
++        # GX_SPEICHER=1: one place allocates the extra GPU memory of all added parts (kernels/parts/gx_speicher.py).
++        gx_speicher = None
++        if os.getenv("GX_SPEICHER", "0") == "1":
++            import sys
++
++            gx_pfad = os.environ.get("GX_TEILE_PFAD", "/kernels/parts")
++            if gx_pfad not in sys.path:
++                sys.path.insert(0, gx_pfad)
++            import gx_speicher
++
++            gx_speicher.vor_dem_laden(self.device)
+         with set_current_vllm_config(self.vllm_config):
+             self.model_runner.load_model(
+                 load_dummy_weights=load_dummy_weights,
+@@ -653,6 +664,8 @@ class Worker(WorkerBase):
+                     tag="runtime"
+                 ),
+             )
++            if gx_speicher is not None and not load_dummy_weights:
++                gx_speicher.nach_dem_laden(self.model_runner)
+ 
+         if (
+             self.vllm_config.load_config.release_weight_page_cache
